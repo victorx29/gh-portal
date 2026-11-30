@@ -1,0 +1,12 @@
+<div class="mh"><h2><%= title %></h2><button type="button" class="btn" data-close>Cerrar</button></div>
+<% const base = '/config/expediente/categorias/' + (x ? x.id : 'nueva'); %>
+<form method="post" action="<%= base %>">
+<input type="hidden" name="_csrf" value="<%= csrf %>">
+<label for="exc-nombre">Nombre</label><input id="exc-nombre" name="nombre" value="<%= x?.nombre || '' %>" maxlength="120" required>
+<label class="chk"><input type="checkbox" name="obligatorio_ingreso" <%= x?.obligatorio_ingreso ? 'checked' : '' %>> Obligatoria para confirmar ingreso desde Selección</label>
+<label class="chk"><input type="checkbox" name="confidencial" <%= x?.confidencial ? 'checked' : '' %>> Confidencial</label>
+<label class="chk"><input type="checkbox" name="controla_vencimiento" <%= x?.controla_vencimiento ? 'checked' : '' %>> Exigir fecha de vencimiento</label>
+<div class="acts-f"><a class="btn g" href="/config/expediente" data-close>Cancelar</a> <button class="btn p">Guardar categoría</button></div>
+</form>
+<% if (x) { %><form method="post" action="<%= base %>/activo" class="act" <%- x.activo ? 'data-confirm="La categoría se deja de pedir para ingreso y sus documentos se conservan." data-ok="Desactivar"' : '' %>>
+<input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="activo" value="<%= x.activo ? 'no' : 'si' %>"><button class="btn <%= x.activo ? 'd' : 's' %>"><%= x.activo ? 'Desactivar categoría' : 'Activar categoría' %></button></form><% } %>

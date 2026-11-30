@@ -1,4 +1,4 @@
-const { tx } = require('../db'), cfg = require('../config');
+const { tx } = require('../db'), cfg = require('../config'), expediente = require('./expediente');
 // Destino de cada evento: la lectura de CV (cv.leer) a su flujo; el análisis (cv.*) al flujo de IA o, si no hay, al general; el resto al general
 const destino = tipo => tipo === 'cv.leer' ? cfg.n8n.urlLectura : tipo.startsWith('cv.') ? (cfg.n8n.urlIa || cfg.n8n.url) : cfg.n8n.url;
 async function despachar() {
@@ -9,11 +9,16 @@ async function despachar() {
   if (cfg.n8n.urlLectura) filtros.push("tipo = 'cv.leer'");
   if (!filtros.length) return;
   await tx(async c => {
-    const ev = (await c.query(`select * from evento_outbox where enviado_en is null and intentos<10 and (${filtros.join(' or ')}) order by id limit 20 for update skip locked`)).rows;
+    const ev = (await c.query(`select * from evento_outbox where enviado_en is null and cancelado_en is null and intentos<10 and (${filtros.join(' or ')}) order by id limit 20 for update skip locked`)).rows;
     for (const e of ev) {
       try {
+        const payload = e.tipo === expediente.EVENTO ? await expediente.prepararAviso(c, e.payload) : e.payload;
+        if (!payload) {
+          await c.query("update evento_outbox set cancelado_en=now(), ultimo_error='Aviso sin documento vigente o destinatarios' where id=$1", [e.id]);
+          continue;
+        }
         const r = await fetch(destino(e.tipo), { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': cfg.n8n.key },
-          body: JSON.stringify({ id: e.id, tipo: e.tipo, payload: e.payload }), signal: AbortSignal.timeout(8000) });
+          body: JSON.stringify({ id: e.id, tipo: e.tipo, payload }), signal: AbortSignal.timeout(8000) });
         if (!r.ok) throw new Error('HTTP ' + r.status);
         await c.query('update evento_outbox set enviado_en=now() where id=$1', [e.id]);
       } catch (x) {
@@ -24,4 +29,18 @@ async function despachar() {
 }
 exports.destino = destino;
 exports.despachar = despachar;
-exports.start = () => setInterval(() => despachar().catch(e => console.error('outbox:', e.message)), 15000);
+exports.start = () => {
+  let ocupado = false;
+  const ciclo = async () => {
+    if (ocupado) return;
+    ocupado = true;
+    try {
+      await expediente.limpiarRetirados().catch(e => console.error('Retiro de expediente:', e.code || e.message));
+      if (cfg.n8n.url) await expediente.generarAvisosVencimiento().catch(e => console.error('Avisos de expediente:', e.code || e.message));
+      await despachar();
+    } catch (e) { console.error('outbox:', e.message); }
+    finally { ocupado = false; }
+  };
+  void ciclo();
+  return setInterval(ciclo, 15000);
+};

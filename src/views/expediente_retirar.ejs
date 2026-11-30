@@ -1,0 +1,10 @@
+<div class="mh"><h2>Retirar documento</h2><button type="button" class="btn" data-close>Cerrar</button></div>
+<% const base = '/empleados/' + t.id + '/expediente'; %>
+<p><strong><%= doc.nombre_original %></strong> · <%= doc.categoria %></p>
+<p class="flash wa">El archivo se elimina del almacenamiento del portal. En el expediente quedan su registro y el motivo del retiro.</p>
+<form method="post" action="<%= base %>/<%= doc.id %>/retirar" data-confirm="Se retirará el archivo del expediente. Esta acción no se puede deshacer desde el portal." data-ok="Retirar documento" data-peligro>
+<input type="hidden" name="_csrf" value="<%= csrf %>">
+<label for="ex-motivo">Motivo del retiro</label><textarea id="ex-motivo" name="motivo" maxlength="1000" required></textarea>
+<label for="ex-confirma">Para confirmar, escribe RETIRAR</label><input id="ex-confirma" name="confirmar" required autocomplete="off">
+<div class="acts-f"><a class="btn g" href="<%= base %>" data-close>Cancelar</a> <button class="btn d">Retirar documento</button></div>
+</form>

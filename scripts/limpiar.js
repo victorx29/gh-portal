@@ -34,6 +34,11 @@ async function transacciones(c) {
   const movidos = (await c.query(`select count(*) from relacion_laboral where (estado='movido' and origen<>'seleccion')
     or (origen<>'seleccion' and reubicada_desde in (select id from relacion_laboral where origen='seleccion'))`)).rows[0].count;
   if (+movidos) throw new Error(`Hay ${movidos} relación(es) reales cerradas por un movimiento interno: esta limpieza no las restaura. Revisa con TI`);
+  const conExpediente = (await c.query(`select exists (
+    select 1 from expediente_documento d join relacion_laboral r on r.trabajador_id=d.trabajador_id
+    where r.origen='seleccion' or r.candidatura_id is not null) as hay`)).rows[0].hay;
+  if (conExpediente && aplicar) throw new Error('La limpieza global afectaría el historial de selección de personas con expediente documental');
+  if (conExpediente) n.bloqueado_por_expedientes = true;
   if (!aplicar) return n;
   await sinTriggers(c, ['aprobacion', 'comentario', 'relacion_laboral', 'plaza', 'ia_analisis', 'ia_resumen'], false);
   await c.query('delete from ia_analisis'); await c.query('delete from ia_resumen');
@@ -52,7 +57,7 @@ async function transacciones(c) {
   await c.query('update requisicion set plaza_id=null');
   await c.query("delete from plaza where origen='requisicion'");
   await c.query('delete from requisicion');
-  await c.query('delete from evento_outbox');   // todos los avisos son de las pruebas
+  await c.query("delete from evento_outbox where tipo <> 'expediente.documento_por_vencer'");
   await sinTriggers(c, ['aprobacion', 'comentario', 'relacion_laboral', 'plaza', 'ia_analisis', 'ia_resumen'], true);
   await c.query(`select setval('req_seq', greatest(1, coalesce((select max(substring(codigo from '^REQ-([0-9]+)$')::int) from requisicion), 0)), (select count(*) > 0 from requisicion))`);
   n.archivos = archivos; return n;

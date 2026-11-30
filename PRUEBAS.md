@@ -236,6 +236,21 @@ antes funcionaba.
 | UI-09 | Al ir a otra página del portal aparece la «O» con «Cargando…» si tarda; no aparece en descargas de Excel, CV o adjuntos ni en pestañas nuevas. | C | 0.9.3 |
 | ORG-04 | La leyenda del organigrama explica ⚑ (por regularizar) y el borde naranja punteado (nivel igual o superior al del jefe). | C | 0.9.3 |
 
+### Expediente documental (0.9.6)
+
+| ID | Prueba | Tipo | Origen |
+|---|---|---|---|
+| EXP-01 | GH y superadmin pueden abrir el expediente y su configuración. Gerente, Director y Presidencia reciben 403 también mediante URL directa. | H | 0.9.6 |
+| EXP-02 | Adjuntar PDF, Word o JPG/PNG; rechazar formatos excluidos, archivos protegidos, tipo falso y archivos que superen el límite. Buscar por nombre, categoría y estado. | H | 0.9.6 |
+| EXP-03 | Descarga autenticada y auditada. El archivo no se descarga desde el expediente de otra persona. | H | 0.9.6 |
+| EXP-04 | Sustituir, renovar y retirar con motivo y confirmación. Los archivos históricos válidos se descargan. Un archivo retirado se elimina del volumen y deja su registro. | H | 0.9.6 |
+| EXP-05 | Marcar una categoría como obligatoria. La confirmación desde Selección queda bloqueada hasta que se carga un documento vigente. | H | 0.9.6 |
+| EXP-06 | El CV, adjuntos y evaluaciones de una postulación vinculada aparecen en el expediente. Una postulación ajena se rechaza. | H | 0.9.6 |
+| EXP-07 | Configurar un recordatorio de 1 día y un rol. Verificar un solo aviso, con destinatarios activos deduplicados y sin contenido del expediente. | H | 0.9.6 |
+| EXP-08 | Actualizar desde 0.9.5.2, comprobar migración 021 y volver a arrancar. Confirmar que la ficha anterior y los archivos se mantienen después del despliegue. | H | 0.9.6 |
+
+Ejecución del 30-11-2026 en PostgreSQL embebido (PGlite) con datos ficticios: flujos principales EXP-01 a EXP-07, instalación limpia y actualización desde el esquema 020 con una ficha previa. Modales comprobados en Edge de escritorio y móvil. Pendiente la parte de EXP-08 en EasyPanel y el envío mediante el flujo real de n8n.
+
 ## 10d. Postulados con análisis de CV por IA (0.9.0)
 
 | ID | Prueba | Tipo | Origen |

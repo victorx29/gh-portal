@@ -1,0 +1,11 @@
+<%- include('partials/head') %>
+<div class="top"><div><%- include('partials/crumb', { aqui: 'Expediente documental' }) %><h1>Expediente documental</h1><p class="sub">Define los documentos de la ficha de empleados y los avisos de vencimiento.</p></div>
+<div class="row"><a class="btn" href="/config/expediente/ajustes" data-modal>Ajustes</a><a class="btn p" href="/config/expediente/categorias/nueva" data-modal>Nueva categoría</a></div></div>
+<%- include('partials/config_nav') %>
+<p class="sub">Máximo <%= conf.max_archivo_mb %> MB por archivo · Avisos para <%= conf.roles.map(r => r === 'gh' ? 'Gestión Humana' : 'Superadmin').join(' y ') || 'ningún rol' %>.</p>
+<section class="caja"><div class="caja-h"><h2>Categorías</h2></div><div class="tw"><table class="mid">
+<thead><tr><th scope="col">Categoría</th><th scope="col">Obligatoria al ingreso</th><th scope="col">Confidencial</th><th scope="col">Exige vencimiento</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
+<tbody><% categorias.forEach(c => { %><tr class="<%= c.activo ? '' : 'off' %>"><td><strong><%= c.nombre %></strong></td><td><%= c.obligatorio_ingreso ? 'Sí' : 'No' %></td>
+<td><%= c.confidencial ? 'Sí' : 'No' %></td><td><%= c.controla_vencimiento ? 'Sí' : 'No' %></td><td><%= c.activo ? 'Activa' : 'Inactiva' %></td>
+<td class="acts"><a class="btn" href="/config/expediente/categorias/<%= c.id %>" data-modal>Editar</a></td></tr><% }) %></tbody></table></div></section>
+<%- include('partials/foot') %>

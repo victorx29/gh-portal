@@ -95,7 +95,8 @@ async function detalle(u, id) {
   // 0.9.4: ficha anterior con la misma cédula que leyó n8n (para unir si GH confirma que es la misma persona)
   const dup = !ca.cedula && ca.lectura_datos && ca.lectura_datos.duplicado_de ? (await q('select id, nombre, cedula from candidato where id=$1', [ca.lectura_datos.duplicado_de])).rows[0] || null : null;
   const lecturaVencida = ca.lectura === 'pendiente' && ca.lectura_pedida_en < new Date(Date.now() - LE.VENCE_MIN * 60000);
-  return { EXT: LE.EXT, dup, lecturaVencida, lecturaOk: LE.configurada(), ca, et, activa, siguiente: nxt, registro, bloqueos, otras, empleado, ingreso, ia: await IA.ultimo(id), ficha,
+  const documentosFaltantes = ingreso?.estado === 'por_ingresar' ? await require('./expediente').faltanObligatoriosC({ query: q }, ingreso.trabajador_id) : [];
+  return { EXT: LE.EXT, dup, lecturaVencida, lecturaOk: LE.configurada(), ca, et, activa, siguiente: nxt, registro, bloqueos, otras, empleado, ingreso, ia: await IA.ultimo(id), ficha, documentosFaltantes,
     cat: ficha ? await FI.catalogos() : null, defsEmp: ficha ? await FI.campos('empleado') : [], defsCand: await FI.campos('candidato'), mostrar: FI.mostrar };
 }
 // Campos personalizados del candidato (GH)

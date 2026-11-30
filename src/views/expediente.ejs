@@ -1,0 +1,36 @@
+<%- include('partials/head') %>
+<% const base = '/empleados/' + t.id + '/expediente', ficha = '/empleados?estado=todos&modal=' + encodeURIComponent('/empleados/' + t.id); %>
+<div class="top"><div><p class="crumb"><a href="/empleados">Empleados</a> › <a href="<%= ficha %>"><%= nombre(t) %></a></p><h1>Expediente de <%= nombre(t) %></h1></div>
+<div class="row"><a class="btn" href="<%= ficha %>">Volver a la ficha</a><% if (categorias.some(c => c.activo)) { %><a class="btn p" href="<%= base %>/nuevo" data-modal>Adjuntar documento</a><% } %></div></div>
+<% if (faltan.length) { %><p class="flash wa" role="status">Documentos requeridos para confirmar el ingreso: <%= faltan.map(c => c.nombre).join(', ') %>.</p><% } %>
+<form method="get" action="<%= base %>" class="filtros">
+<div><label for="ex-q">Buscar</label><input type="search" id="ex-q" name="q" value="<%= f.q %>" maxlength="160" placeholder="Archivo o categoría"></div>
+<div><label for="ex-cat">Categoría</label><select id="ex-cat" name="categoria"><option value="">Todas</option><% categorias.forEach(c => { %><option value="<%= c.id %>" <%= String(c.id) === f.categoria ? 'selected' : '' %>><%= c.nombre %><%= c.activo ? '' : ' (inactiva)' %></option><% }) %></select></div>
+<div><label for="ex-e">Estado</label><select id="ex-e" name="estado"><option value="">Todos</option><% Object.entries(estados).forEach(([k, v]) => { %><option value="<%= k %>" <%= k === f.estado ? 'selected' : '' %>><%= v %></option><% }) %></select></div>
+<div class="end"><button class="btn">Aplicar</button> <a class="btn g" href="<%= base %>">Limpiar</a></div>
+</form>
+<section class="caja"><div class="caja-h"><h2>Documentos</h2></div>
+<% if (!documentos.length) { %><div class="caja-b"><p class="empty">No hay documentos con estos filtros.</p></div><% } else { %>
+<div class="tw"><table class="mid"><thead><tr><th scope="col">Archivo</th><th scope="col">Categoría</th><th scope="col">Fecha</th><th scope="col">Vence</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead><tbody>
+<% documentos.forEach(d => { const estado = d.vencido ? 'vencido' : d.estado; %>
+<tr><td><strong><%= d.nombre_original %></strong><br><small class="mu"><%= d.subido_por_nombre %> · <%= instante(d.subido_en) %></small>
+<% if (d.estado !== 'retirado' && d.observacion) { %><br><%= d.observacion %><% } %>
+<% if (d.reemplaza_id) { %><br><small class="mu">Continúa el documento #<%= d.reemplaza_id %></small><% } %></td>
+<td><%= d.categoria %><% if (d.confidencial) { %><br><span class="chip w">Confidencial</span><% } %></td><td><%= fecha(d.fecha_documento) %></td>
+<td><%= fecha(d.fecha_vencimiento) %><% if (d.recordatorios_dias.length) { %><br><small class="mu">Avisos: <%= d.recordatorios_dias.join(', ') %> días</small><% } %></td>
+<td><span class="chip<%= d.vencido ? ' r' : '' %>"><%= estados[estado] %></span><br><small class="mu">#<%= d.id %></small></td>
+<td class="acts"><% if (d.estado !== 'retirado') { %><a class="btn" href="<%= base %>/<%= d.id %>/descargar" data-sin-carga>Descargar</a>
+<% if (d.estado === 'vigente') { %><a class="btn" href="<%= base %>/<%= d.id %>/sustituir" data-modal>Sustituir</a>
+<a class="btn" href="<%= base %>/<%= d.id %>/renovar" data-modal>Renovar</a><% } %>
+<a class="btn d" href="<%= base %>/<%= d.id %>/retirar" data-modal>Retirar</a><% } else { %><span class="mu"><%= d.motivo_retiro %></span><% } %></td></tr>
+<% }) %></tbody></table></div><% } %></section>
+<section class="caja"><div class="caja-h"><h2>Historial de selección</h2></div><div class="caja-b">
+<% if (!postulaciones.length) { %><p class="empty">No hay postulaciones vinculadas.</p><% } else { %>
+<ul><% postulaciones.forEach(p => { %><li><a href="<%= base %>/seleccion/<%= p.id %>" data-modal><%= p.codigo %> · <%= p.cargo %></a> <small class="mu">· <%= p.evaluaciones %> evaluaciones · <%= p.analisis %> análisis de IA</small></li><% }) %></ul><% } %>
+</div></section>
+<% const acciones = { consultar: 'Consultó el expediente', adjuntar: 'Adjuntó', reemplazar: 'Sustituyó', renovar: 'Renovó', retirar: 'Retiró', descargar: 'Solicitó la descarga de', consultar_seleccion: 'Consultó el historial de selección', descargar_seleccion: 'Solicitó la descarga de' }; %>
+<details class="caja"><summary>Actividad reciente del expediente</summary><div class="caja-b">
+<% auditoria.forEach(a => { const d = a.detalle || {}; %><div class="log"><b><%= acciones[a.accion] || a.accion %><%= d.archivo ? ' ' + d.archivo : '' %></b> · <%= a.usuario || 'Sistema' %>
+<br><small><%= instante(a.fecha) %><%= d.documento_id ? ' · Documento #' + d.documento_id : '' %><%= d.candidatura_id ? ' · Postulación #' + d.candidatura_id : '' %><%= d.motivo ? ' · ' + d.motivo : '' %></small></div><% }) %>
+</div></details>
+<%- include('partials/foot') %>

@@ -1,0 +1,19 @@
+<div class="mh"><div><h2>Historial de selección</h2><p class="sub"><%= p.codigo %> · <%= p.cargo %></p></div><button type="button" class="btn" data-close>Cerrar</button></div>
+<% const base = '/empleados/' + t.id + '/expediente', tipos = { cv: 'CV', candidatura: 'Adjunto de candidatura', requisicion: 'Adjunto de requisición' }; %>
+<section class="caja"><div class="caja-h"><h3>Archivos de origen</h3></div><div class="caja-b">
+<% if (!archivos.length) { %><p class="empty">Sin archivos vinculados.</p><% } else { %><ul>
+<% archivos.forEach(a => { %><li><%= tipos[a.tipo] %> · <a href="<%= base %>/seleccion/<%= p.id %>/<%= a.tipo %>/<%= a.id %>" data-sin-carga><%= a.nombre_original %></a> · <%= instante(a.fecha) %></li><% }) %></ul><% } %>
+</div></section>
+<section class="caja"><div class="caja-h"><h3>Evaluaciones</h3></div><div class="caja-b">
+<% if (!evaluaciones.length) { %><p class="empty">Sin evaluaciones registradas.</p><% } %>
+<% evaluaciones.forEach(e => { %><div class="log"><b><%= e.etapa.replaceAll('_', ' ') %></b> · <%= { apto:'Apto', no_apto:'No apto', pendiente:'Pendiente' }[e.resultado] %> · <%= instante(e.actualizado_en) %>
+<% if (e.nota) { %><p><%= e.nota %></p><% } %><% if (Array.isArray(e.checklist) && e.checklist.length) { %><ul><% e.checklist.forEach(x => { %><li><%= x %></li><% }) %></ul><% } %></div><% }) %>
+</div></section>
+<section class="caja"><div class="caja-h"><h3>Análisis de IA</h3></div><div class="caja-b">
+<% if (!analisis.length) { %><p class="empty">Sin análisis registrados.</p><% } else { %><p class="sub">Los puntajes son orientativos. Gestión Humana decide.</p><% } %>
+<% analisis.forEach(a => { const x = a.resultado || {}; %><details><summary>#<%= a.id %> · <%= instante(a.solicitado_en) %> · <%= a.puntaje == null ? ({ pendiente:'Pendiente', error:'Falló', listo:'Listo' }[a.estado]) : a.puntaje + '/100' %></summary>
+<% if (a.modelo) { %><p class="sub"><%= a.modelo %></p><% } %><% if (x.resumen) { %><p><%= x.resumen %></p><% } %>
+<% if (Array.isArray(x.criterios) && x.criterios.length) { %><ul><% x.criterios.forEach(c => { %><li><%= c.nombre %> · <%= c.puntaje %>/5<%= c.evidencia ? ' · ' + c.evidencia : '' %></li><% }) %></ul><% } %>
+<% [['Fortalezas', x.fortalezas], ['Brechas', x.brechas], ['Preguntas', x.preguntas], ['Alertas', x.alertas]].forEach(([label, lista]) => { if (Array.isArray(lista) && lista.length) { %><p><strong><%= label %></strong></p><ul><% lista.forEach(item => { %><li><%= item %></li><% }) %></ul><% } }) %>
+</details><% }) %>
+</div></section>

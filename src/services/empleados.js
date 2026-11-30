@@ -1,5 +1,6 @@
 // Trabajadores y su relación laboral (ingreso a una plaza). Base de la 0.8: la importación del Listado usará estas mismas reglas.
 const { q, tx } = require('../db'), P = require('./perm'), RS = require('./requisiciones'), PT = require('./plantilla'), ES = require('./estructura'), FI = require('./ficha'), { E } = require('../util');
+const expediente = require('./expediente');
 
 // Cédula: solo los dígitos («V-12.345.678» → «12345678»), igual que cedula_norm() en la base (migración 013)
 const cedulaNorm = t => String(t == null ? '' : t).replace(/\D/g, '') || null;
@@ -45,6 +46,9 @@ async function confirmarIngreso(u, relId, b) {
     if (fecha > hoy) throw E(400, 'La fecha de ingreso no puede ser futura: confirma el ingreso cuando la persona ya empezó');
     const rl = (await c.query('select * from relacion_laboral where id=$1 for update', [relId])).rows[0]; if (!rl) throw E(404, 'Ingreso no encontrado');
     if (rl.estado !== 'por_ingresar') throw E(400, 'Este ingreso ya fue confirmado o cerrado');
+    await expediente.persona(u, rl.trabajador_id, c, true);
+    const faltan = await expediente.faltanObligatoriosC(c, rl.trabajador_id);
+    if (faltan.length) throw E(400, 'Faltan documentos obligatorios en el expediente: ' + faltan.map(x => x.nombre).join(', '));
     let z = null;
     if (rl.plaza_id) {
       z = (await c.query('select * from plaza where id=$1 for update', [rl.plaza_id])).rows[0];

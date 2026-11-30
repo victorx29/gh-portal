@@ -1,9 +1,10 @@
 # ESTADO.md — actualizar en cada entrega
 
-Última revisión: 24-11-2026, contra el código `gh-portal` 0.9.5.2 (package.json 0.9.5.2, migraciones 001–020).
+Última revisión: 30-11-2026, contra el código `gh-portal` 0.9.6 (migraciones 001–021).
 
 ## Versión
-- **Última entregada:** 0.9.5.2 (24-11-2026): menú «Selección» con la bandeja de requisiciones en Selección, papeles de botón
+- **Preparada:** 0.9.6, expediente documental de empleados. Incluye migración 021 y aviso de vencimiento por n8n. Pendiente de instalar y verificar en EasyPanel.
+- **Entregada previamente:** 0.9.5.2 (24-11-2026): menú «Selección» con la bandeja de requisiciones en Selección, papeles de botón
   por reglas comunes del CSS y fase visual 2 (Requisiciones y Selección en cajas y secciones). Sin migración.
 - **Entregadas antes:** 0.9.5.1 (rediseño «A + B»; Victor ya la ve en el portal, confirmar si está en EasyPanel) y 0.9.5.
 - **Desplegada en EasyPanel:** 0.9.4 (según Victor, 24-11-2026). Pendiente en n8n: importar `gh-analisis-cv.json` 0.9.5 (análisis y
@@ -18,6 +19,7 @@
 - **Producción:** no existe. Se crea con la 1.0.
 
 ## Hecho por versión
+- **0.9.6:** expediente por persona desde Empleados e Ingreso. Categorías configurables, documentos requeridos al confirmar ingreso, descargas, filtros, historial de selección vinculado, auditoría, sustitución, renovación y retiro con motivo. Recordatorios para los roles elegidos entre GH y superadmin. Elegibles queda para 0.9.6.1 y los permisos configurables por módulo para 0.9.7.
 - **0.5:** estructura con vigencia, roles por unidad, aprobación por ascenso, carga masiva Excel, Configuración.
 - **0.6 (incluye 0.5.1):** divisiones; razón social como nombre principal; dirección fiscal; Perfiles y Cargos
   (GH-PF-NNN, versiones GH-PF-NNN-VV, versión activa, alcance); carga masiva de cargos; eventos completos con

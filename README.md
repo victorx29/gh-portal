@@ -43,10 +43,16 @@ DATABASE_URL=postgres://gh:gh@localhost:5432/gh npm run dev
 3. Servicio **App** desde GitHub (build con Dockerfile). Variables: `DATABASE_URL`, `SESSION_SECRET` (largo y aleatorio), `COOKIE_SECURE=true`, `NODE_ENV=production`, `N8N_WEBHOOK_URL`, `N8N_API_KEY`, `PORTAL_URL`; desde la 0.9, `N8N_WEBHOOK_IA_URL` y `PORTAL_URL_INTERNA` (análisis de CV); desde la 0.9.4, `N8N_WEBHOOK_LECTURA_URL` (lectura de CV de la carga masiva).
 4. Dominio con HTTPS. Health check: `/health`.
 5. Consola del servicio: `npm run seed` con `SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD`. Las migraciones corren solas al arrancar.
-6. Backups programados del servicio PostgreSQL y prueba de restauración antes de producción.
+6. Backups programados de PostgreSQL y del volumen persistente `uploads` (o el directorio configurado en `UPLOADS_DIR`). El expediente guarda sus archivos en el subdirectorio `expedientes` del volumen. Respaldar y restaurar base y volumen como un par.
 
 ## Contrato con n8n
 La app guarda cada cambio en `evento_outbox` y lo envía por POST al webhook (`x-api-key`), con reintentos (hasta 10). Cuerpo: `{ id, tipo, payload }`. Usa `id` para no duplicar avisos. Todos los eventos de requisición traen `url`, `detalle.plaza` (requiere `PORTAL_URL`) y `detalle` completo. Tipos actuales: `requisicion.empresa_cambiada`, `requisicion.sin_aprobador`, `requisicion.pend_director` (con `aprobadores`), `pend_presidencia`, `aprobado`, `publicacion`, `convocatoria`, `seleccion`, `rechazada`, `borrador` (devuelta), `cancelado`, `ingreso`. Desde la 0.8: `ingreso.confirmado` y `egreso.registrado` (sin tipo ni motivo del egreso). Desde la 0.9: `cv.analizar` (va a `N8N_WEBHOOK_IA_URL` si existe). Desde la 0.9.5: `cv.resumen` (va a `N8N_WEBHOOK_IA_URL`, como `cv.analizar`). Desde la 0.9.4: `cv.leer` (solo a `N8N_WEBHOOK_LECTURA_URL`; sin ella espera sin gastar intentos) y `candidatura_codigo` (REQ-xxxxx-Cnn) en los eventos de candidatura.
+
+### Vencimientos de expedientes (0.9.6)
+
+`expediente.documento_por_vencer` usa el webhook general `N8N_WEBHOOK_URL`. Su `payload` contiene `documento_id`, `fecha_vencimiento`, `dias`, `destinatarios` (lista de `{nombre,email}`) y `url` (enlace a la ficha del expediente si se definió `PORTAL_URL`). n8n debe dedicar una rama a este tipo y enviar un aviso a cada destinatario. Usa el `id` del evento y el correo como clave para evitar duplicar envíos en reintentos. El aviso lleva un enlace al portal y una fecha. La persona, el tipo de documento, el nombre del archivo y el contenido se consultan dentro del portal.
+
+El portal genera un evento el día de cada anticipación seleccionada (90, 60, 30, 15, 7 o 1 día) mientras el documento está vigente. Los roles se eligen en Configuración › Expediente documental › Ajustes. El envío usa las cuentas activas con esos roles en ese momento. Si el portal o el webhook general no están configurados y operativos el día de generación, el recordatorio de ese día puede omitirse. No hay avisos periódicos después del vencimiento.
 
 ### API para n8n (0.9)
 `cv.analizar` no lleva datos personales: trae `analisis_id`, `requisicion`, `url_datos`, `url_resultado` y `url_error` (con `?t=` token propio del análisis).

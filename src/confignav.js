@@ -9,7 +9,8 @@ module.exports = [
     ['divisiones', '/config/maestros?m=divisiones', 'Divisiones', 'division', 'Automotriz, Agroindustrial… y a cuál pertenece cada empresa', 'super']] },
   { sec: 'Personas y acceso', items: [
     ['usuarios', '/usuarios', 'Usuarios y roles', 'usuarios', 'Cuentas y roles por empresa o por unidad', 'gh'],
-    ['campos', '/config/campos', 'Campos personalizados', 'mas', 'Datos adicionales del candidato y del empleado que define GH', 'gh']] },
+    ['campos', '/config/campos', 'Campos personalizados', 'mas', 'Datos adicionales del candidato y del empleado que define GH', 'gh'],
+    ['expediente', '/config/expediente', 'Expediente documental', 'cargo', 'Categorías, límite por archivo y destinatarios de vencimientos', 'gh']] },
   { sec: 'Procesos', items: [
     ['pipelines', '/config/pipelines', 'Pipelines', 'flujo', 'Columnas y validaciones de cada tablero, por empresa', 'gh'],
     ['cargos', '/perfiles', 'Gestión de cargos', 'cargo', 'Perfiles y cargos que usan las requisiciones', 'gh'],

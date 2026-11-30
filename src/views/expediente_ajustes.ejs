@@ -1,0 +1,9 @@
+<div class="mh"><h2>Ajustes del expediente</h2><button type="button" class="btn" data-close>Cerrar</button></div>
+<form method="post" action="/config/expediente/ajustes">
+<input type="hidden" name="_csrf" value="<%= csrf %>">
+<label for="exa-max">Máximo por archivo (MB)</label><input type="number" id="exa-max" name="max_archivo_mb" value="<%= conf.max_archivo_mb %>" min="1" max="<%= max %>" required>
+<fieldset><legend>Roles que reciben avisos de vencimiento</legend>
+<% Object.entries(roles).forEach(([k, label]) => { %><label class="chk"><input type="checkbox" name="roles" value="<%= k %>" <%= conf.roles.includes(k) ? 'checked' : '' %>> <%= label %></label><% }) %>
+</fieldset>
+<div class="acts-f"><a class="btn g" href="/config/expediente" data-close>Cancelar</a> <button class="btn p">Guardar ajustes</button></div>
+</form>

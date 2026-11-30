@@ -2,7 +2,7 @@
 <div class="mh"><div><h2><%= t.nombres %></h2><p class="sub"><%= act ? act.cargo + ' · ' + (act.unidad || '—') : 'Sin relación activa' %></p></div><button type="button" class="btn" data-close>Cerrar</button></div>
 <p class="sub">Datos personales: solo Gestión Humana. Esta consulta quedó registrada.</p>
 <% if (d.faltan.length) { %><p class="flash err" role="status"><b>Ficha incompleta.</b> Falta: <%= d.faltan.join(', ') %>.</p><% } %>
-<p class="act"><a class="btn" href="/empleados/<%= t.id %>/editar" data-modal>Editar ficha</a></p>
+<p class="act"><a class="btn" href="/empleados/<%= t.id %>/editar" data-modal>Editar ficha</a> <a class="btn s" href="/empleados/<%= t.id %>/expediente">Expediente</a></p>
 <section class="blk"><h3>Datos personales</h3><table class="kv">
 <tr><th>Cédula</th><td><%= t.cedula || '—' %></td></tr><tr><th>Fecha de nacimiento</th><td><%= fd(t.fecha_nacimiento) %></td></tr><tr><th>Sexo</th><td><%= t.sexo || '—' %></td></tr>
 <tr><th>Hijos</th><td><%= t.hijos ?? '—' %></td></tr><tr><th>Nivel académico</th><td><%= t.nivel_academico || '—' %></td></tr><tr><th>Título</th><td><%= t.titulo || '—' %></td></tr>

@@ -1,0 +1,16 @@
+<div class="mh"><div><h2><%= title %></h2><p class="sub"><%= nombre(t) %></p></div><button type="button" class="btn" data-close>Cerrar</button></div>
+<% const base = '/empleados/' + t.id + '/expediente'; %>
+<form method="post" enctype="multipart/form-data" action="<%= base %>/<%= doc ? doc.id + '/' : '' %><%= accion %>?_csrf=<%= csrf %>" data-carga="Subiendo el documento…">
+<% if (doc) { %><p><strong><%= doc.categoria %></strong> · <%= doc.nombre_original %></p><p class="sub">El archivo anterior se conserva en el expediente.</p>
+<% } else { %><label for="ex-categoria">Categoría</label><select id="ex-categoria" name="categoria_id" required>
+<option value="">Selecciona</option><% categorias.forEach(c => { %><option value="<%= c.id %>"><%= c.nombre %><%= c.controla_vencimiento ? ' · Exige vencimiento' : '' %><%= c.confidencial ? ' · Confidencial' : '' %></option><% }) %></select><% } %>
+<label for="ex-archivo">Archivo · máximo <%= conf.max_archivo_mb %> MB</label><input type="file" id="ex-archivo" name="archivo" accept="<%= extensiones.join(',') %>" required>
+<p class="sub">PDF, DOC, DOCX, JPG, JPEG y PNG sin contraseña.</p>
+<div class="g2"><div><label for="ex-fecha">Fecha del documento</label><input type="date" id="ex-fecha" name="fecha_documento" value="<%= accion === 'sustituir' ? doc.fecha_documento || '' : '' %>" required></div>
+<div><label for="ex-vence">Vencimiento</label><input type="date" id="ex-vence" name="fecha_vencimiento" value="<%= accion === 'sustituir' ? doc.fecha_vencimiento || '' : '' %>" <%= accion === 'renovar' || doc?.controla_vencimiento ? 'required' : '' %>></div></div>
+<label for="ex-avisos">Días de recordatorio antes del vencimiento</label><select id="ex-avisos" name="recordatorios_dias" multiple size="6" aria-describedby="ex-avisos-ayuda">
+<% recordatorios.forEach(d => { %><option value="<%= d %>" <%= doc?.recordatorios_dias.includes(d) ? 'selected' : '' %>><%= d %> <%= d === 1 ? 'día' : 'días' %> antes</option><% }) %></select>
+<p id="ex-avisos-ayuda" class="sub">Opcional. Usa Ctrl o Cmd para elegir varios en escritorio. Los avisos requieren una fecha de vencimiento.</p>
+<label for="ex-obs">Observaciones</label><textarea id="ex-obs" name="observacion" maxlength="2000" rows="3"><%= accion === 'sustituir' ? doc.observacion || '' : '' %></textarea>
+<div class="acts-f"><a class="btn g" href="<%= base %>" data-close>Cancelar</a> <button class="btn p"><%= title %></button></div>
+</form>
