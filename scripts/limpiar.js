@@ -39,6 +39,9 @@ async function transacciones(c) {
     where r.origen='seleccion' or r.candidatura_id is not null) as hay`)).rows[0].hay;
   if (conExpediente && aplicar) throw new Error('La limpieza global afectaría el historial de selección de personas con expediente documental');
   if (conExpediente) n.bloqueado_por_expedientes = true;
+  const conElegibles = (await c.query('select exists(select 1 from elegible union all select 1 from elegible_cv) hay')).rows[0].hay;
+  if (conElegibles && aplicar) throw new Error('La limpieza global afectaría fichas, CV e historial de Elegibles');
+  if (conElegibles) n.bloqueado_por_elegibles = true;
   if (!aplicar) return n;
   await sinTriggers(c, ['aprobacion', 'comentario', 'relacion_laboral', 'plaza', 'ia_analisis', 'ia_resumen'], false);
   await c.query('delete from ia_analisis'); await c.query('delete from ia_resumen');
@@ -48,6 +51,9 @@ async function transacciones(c) {
   await c.query('update relacion_laboral set supervisor_id=null where supervisor_id = any($1)', [huerfanos]);
   await c.query('delete from consulta_ficha where trabajador_id = any($1)', [huerfanos]);
   await c.query('delete from trabajador where id = any($1)', [huerfanos]);
+  await c.query('delete from seleccion_evento_consulta');
+  await c.query('delete from seleccion_evaluacion');
+  await c.query('delete from candidatura_registro_version');
   await c.query('delete from etapa_registro'); await c.query('update candidatura set cv_archivo_id=null'); await c.query('delete from candidatura');
   archivos.push(...(await c.query('delete from cv_archivo returning ruta')).rows.map(r => r.ruta));
   await c.query('delete from candidato');

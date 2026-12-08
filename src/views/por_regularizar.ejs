@@ -1,7 +1,7 @@
 <%- include('partials/head') %>
 <% const fd = s => !s ? '—' : s instanceof Date ? s.toLocaleDateString('es-VE') : String(s).slice(0, 10).split('-').reverse().join('/'); %>
 <div class="top"><div><%- include('partials/crumb', { aqui: 'Plazas por regularizar' }) %><h1>Plazas por regularizar</h1>
-<p class="sub">Las creó la carga inicial del Listado para personas que no tenían una plaza autorizada. No cuentan en el HC ni admiten reemplazo o ingreso hasta que GH las regularice: el perfil debe tener su descripción y debe constar quién autorizó la plaza.</p></div></div>
+<p class="sub">Se originan en la carga inicial o en un alta manual sin plaza autorizada. Quedan fuera del HC y del flujo de reemplazo e ingreso hasta que GH las regularice. Se requiere un perfil con descripción y la autorización de la plaza.</p></div></div>
 <%- include('partials/config_nav') %>
 <% if (!zs.length) { %><div class="empty">No hay plazas por regularizar.</div><% } else { %><p class="sub"><%= zs.length %> plaza<%= zs.length > 1 ? 's' : '' %></p>
 <form method="post" action="/config/plazas/regularizar-varias" data-confirm="Se regularizan las plazas marcadas con el mismo soporte. Las que no cumplan (perfil sin descripción) se informan y quedan igual." data-ok="Regularizar"><input type="hidden" name="_csrf" value="<%= csrf %>">

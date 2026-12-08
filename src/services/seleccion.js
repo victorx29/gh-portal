@@ -1,7 +1,7 @@
 const { q, tx } = require('../db'), P = require('./perm'), PL = require('./pipelines'), RS = require('./requisiciones'), EM = require('./empleados'), IA = require('./ia'), FI = require('./ficha'), LE = require('./lectura'), { E } = require('../util');
 const ghOnly = u => { if (!P.esGH(u)) throw E(403, 'Solo Gestión Humana gestiona la selección'); };
 const histC = (c, u, id, accion, detalle) => c.query('insert into historial(usuario_id,entidad,entidad_id,accion,detalle) values($1,$2,$3,$4,$5)', [u.id, 'candidatura', String(id), accion, detalle || {}]);
-const evento = (c, tipo, p) => c.query('insert into evento_outbox(tipo,payload) values($1,$2)', [tipo, p]);
+const EL = require('./elegibles'), EVT = require('./seleccion_eventos');
 // Los campos personalizados nunca salen del portal (0.9.3): se quitan de los datos del candidato que viajan a n8n
 const sinCampos = cd => { const { campos, ...resto } = cd; void campos; return resto; };
 const CA = `select ca.*, ca.codigo cand_codigo, c.nombre, c.email, c.telefono, c.cedula, c.campos, c.consentimiento_en, c.consentimiento_ref, cv.nombre_original cv_nombre, cv.subido_en cv_subido_en, cv.lectura, cv.lectura_error, cv.lectura_modelo, cv.lectura_recibida_en, cv.lectura_pedida_en, cv.lectura_datos, cv.alertas, cv.alertas_revisadas_en, c.nombre_provisional, r.empresa_id, r.codigo, r.plazas, r.estado req_estado, pf.nombre cargo
@@ -96,7 +96,7 @@ async function detalle(u, id) {
   const dup = !ca.cedula && ca.lectura_datos && ca.lectura_datos.duplicado_de ? (await q('select id, nombre, cedula from candidato where id=$1', [ca.lectura_datos.duplicado_de])).rows[0] || null : null;
   const lecturaVencida = ca.lectura === 'pendiente' && ca.lectura_pedida_en < new Date(Date.now() - LE.VENCE_MIN * 60000);
   const documentosFaltantes = ingreso?.estado === 'por_ingresar' ? await require('./expediente').faltanObligatoriosC({ query: q }, ingreso.trabajador_id) : [];
-  return { EXT: LE.EXT, dup, lecturaVencida, lecturaOk: LE.configurada(), ca, et, activa, siguiente: nxt, registro, bloqueos, otras, empleado, ingreso, ia: await IA.ultimo(id), ficha, documentosFaltantes,
+  return { EXT: LE.EXT, dup, lecturaVencida, lecturaOk: LE.configurada(), ca, et, activa, siguiente: nxt, registro, bloqueos, otras, empleado, ingreso, ia: await IA.ultimo(id), ficha, documentosFaltantes, motivosCierre: await EL.motivos(),
     cat: ficha ? await FI.catalogos() : null, defsEmp: ficha ? await FI.campos('empleado') : [], defsCand: await FI.campos('candidato'), mostrar: FI.mostrar };
 }
 // Campos personalizados del candidato (GH)
@@ -160,7 +160,7 @@ async function avanzar(u, id) {
     await c.query('update candidatura set etapa=$2, actualizada_en=now() where id=$1', [id, nxt.clave]);
     await histC(c, u, id, 'avanzar', { de: ca.etapa, a: nxt.clave });
     const cd = (await c.query('select * from candidato where id=$1', [ca.candidato_id])).rows[0];
-    await evento(c, 'candidatura.' + nxt.clave, { candidatura_id: id, candidatura_codigo: ca.codigo, requisicion_id: r.id, codigo: r.codigo, etapa: nxt.nombre, etapa_anterior: ca.etapa, candidato: cd.nombre, email: cd.email, candidato_datos: sinCampos(cd), url: RS.urlReq(r.id), requisicion: await RS.detalleEvento(c, r.id) });
+    await EVT.emitir(c, 'candidatura.' + nxt.clave, ca, r, async () => ({ candidatura_id: id, candidatura_codigo: ca.codigo, requisicion_id: r.id, codigo: r.codigo, etapa: nxt.nombre, etapa_anterior: ca.etapa, candidato: cd.nombre, email: cd.email, candidato_datos: sinCampos(cd), url: RS.urlReq(r.id), requisicion: await RS.detalleEvento(c, r.id) }));
     // 0.9.4: el nombre que vino del archivo no llega a la ficha del empleado
     if (nxt.clase === 'exito' && cd.nombre_provisional) throw E(400, 'El nombre del candidato es el del archivo del CV: corrígelo en «Editar datos» antes de pasarlo a Ingreso');
     if (nxt.clase === 'exito') {   // ingreso: la persona queda «por ingresar» en la plaza; GH confirma después la fecha real
@@ -171,16 +171,24 @@ async function avanzar(u, id) {
     }
   });
 }
-async function rechazar(u, id, motivo) {
-  ghOnly(u); if (!String(motivo || '').trim()) throw E(400, 'El motivo del rechazo es obligatorio');
+async function rechazar(u, id, b, historica = false) {
+  ghOnly(u);
   return tx(async c => {
     const ca = (await c.query('select * from candidatura where id=$1 for update', [id])).rows[0]; if (!ca) throw E(404, 'No encontrada');
     const r = (await c.query('select * from requisicion where id=$1', [ca.requisicion_id])).rows[0], pl = await PL.resolver(r.empresa_id, 'seleccion', c);
-    const et = pl.flujo.find(e => e.clave === ca.etapa); if (!et || et.clase === 'exito') throw E(400, 'No se puede rechazar en esta etapa');
-    await c.query('update candidatura set etapa=$2, motivo_rechazo=$3, actualizada_en=now() where id=$1', [id, pl.cierre.clave, motivo.trim()]);
-    await histC(c, u, id, 'rechazar', { de: ca.etapa, motivo: motivo.trim() });
+    const et = pl.etapas.find(e => e.clave === ca.etapa);
+    if (!et || (!historica && ['exito','cierre'].includes(et.clase)) || (historica && (et.clase!=='cierre' || ca.cierre_clasificacion)))
+      throw E(400,'La candidatura no admite esta clasificación');
+    const cierre = await EL.cerrarC(c,u,ca,b), motivo = cierre.comentario;
+    if (historica) {
+      await c.query('update candidatura set cierre_clasificacion=$2 where id=$1', [id,cierre]);
+      await histC(c,u,id,'clasificar_cierre',{ motivo:cierre.nombre,clasificacion:cierre.clasificacion });
+      return;
+    }
+    await c.query('update candidatura set etapa=$2, motivo_rechazo=$3, cierre_clasificacion=$4, actualizada_en=now() where id=$1', [id, pl.cierre.clave, motivo, cierre]);
+    await histC(c, u, id, 'rechazar', { de: ca.etapa, motivo, clasificacion:cierre.clasificacion });
     const cd = (await c.query('select * from candidato where id=$1', [ca.candidato_id])).rows[0];
-    await evento(c, 'candidatura.' + pl.cierre.clave, { candidatura_id: id, candidatura_codigo: ca.codigo, requisicion_id: r.id, codigo: r.codigo, etapa_anterior: ca.etapa, motivo: motivo.trim(), candidato: cd.nombre, email: cd.email, candidato_datos: sinCampos(cd), url: RS.urlReq(r.id), requisicion: await RS.detalleEvento(c, r.id) });
+    await EVT.emitir(c, 'candidatura.' + pl.cierre.clave, ca, r, async () => ({ candidatura_id: id, candidatura_codigo: ca.codigo, requisicion_id: r.id, codigo: r.codigo, etapa_anterior: ca.etapa, motivo, candidato: cd.nombre, email: cd.email, candidato_datos: sinCampos(cd), url: RS.urlReq(r.id), requisicion: await RS.detalleEvento(c, r.id) }));
   });
 }
 module.exports = { bandeja, editarDatos, guardarCampos, tablero, crearCandidato, detalle, registrar, avanzar, rechazar };

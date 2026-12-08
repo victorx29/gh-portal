@@ -1,0 +1,20 @@
+<%- include('partials/head') %>
+<div class="top"><div><p class="crumb"><a href="/elegibles">Elegibles</a></p><h1>Lote de CV #<%= l.id %></h1></div><div class="row"><a class="btn" href="/elegibles/lotes/<%= l.id %>">Actualizar resultados</a></div></div>
+<form id="confirmar-lote" method="post" action="/elegibles/lotes/<%= l.id %>/confirmar" data-confirm="Se guardarán las fichas completas seleccionadas." data-ok="Confirmar fichas"><input type="hidden" name="_csrf" value="<%= csrf %>"></form>
+<% cvs.forEach(v=>{ const base='/elegibles/lotes/'+l.id+'/'+v.id, d=v.datos; %><section class="caja"><div class="caja-h">
+<h2><a href="<%= base %>/archivo" data-sin-carga><%= v.nombre_archivo %></a></h2>
+<% if(v.confirmado_en){ %><a class="btn" href="/elegibles/<%= v.candidato_id %>">Ver ficha confirmada</a>
+<% } else if(v.enCurso) { %><span class="chip">Leyendo…</span>
+<% } else if(v.lectura==='lista' && !v.faltan.length && d.nombre && !v.duplicados.length && !v.destino_id) { %><label class="chk"><input type="checkbox" name="cv" form="confirmar-lote" value="<%= v.id %>"> Elegir para confirmar en lote</label>
+<% } else { %><span class="chip w">Por revisar</span><% } %></div>
+<% if(!v.enCurso && !v.confirmado_en){ %><div class="caja-b">
+<% if(v.faltan.length){ %><p class="flash wa">Mínimos pendientes: <%= v.faltan.join(', ') %></p><% } %>
+<% if(v.alertasCriterios.length || v.alertas.length){ %><p class="sub"><%= v.alertasCriterios.concat(v.alertas).join(' · ') %></p><% } %>
+<form method="post" action="<%= base %>/confirmar"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<%- include('partials/elegible_campos',{d,ref:l.referido_por,p:'el-'+v.id,ced:true}) %>
+<% if(v.duplicados.length && !v.destino_id){ %><label for="el-dup-<%= v.id %>">Vincular a la ficha existente</label><select id="el-dup-<%= v.id %>" name="existente"><option value="">Seleccionar si es la misma persona</option><% v.duplicados.forEach(x=>{ %><option value="<%= x.id %>"><%= x.nombre %> (#<%= x.id %>)</option><% }) %></select><% } %>
+<p class="act"><button class="btn">Confirmar esta ficha</button></p></form>
+<% if(lectura && v.lectura!=='lista'){ %><form method="post" action="<%= base %>/reintentar" class="act"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn">Reintentar lectura</button></form><% } %>
+</div><% } %></section><% }) %>
+<% if(cvs.some(v=>!v.confirmado_en && !v.enCurso)){ %><p class="act"><button class="btn p" type="submit" form="confirmar-lote">Confirmar seleccionadas</button></p><% } %>
+<%- include('partials/foot') %>

@@ -1,6 +1,8 @@
 <% const fd = s => !s ? '—' : s instanceof Date ? s.toLocaleDateString('es-VE') : String(s).slice(0, 10).split('-').reverse().join('/'); %>
 <div class="mh"><div><h2><%= ca.nombre %></h2><p class="sub"><b><%= ca.cand_codigo %></b> · <%= ca.cargo %> · <span class="chip"><%= et ? et.nombre : ca.etapa %></span><% if (ca.nombre_provisional) { %> <span class="chip w">Nombre provisional</span><% } %></p></div><button type="button" class="btn" data-close>Cerrar</button></div>
 <% const al = ca.alertas || [], pendAl = al.length && !ca.alertas_revisadas_en; %>
+<p class="act"><a href="/candidaturas/<%= ca.id %>/evaluaciones" data-modal2 class="btn">Historial de selección</a>
+<% if (['entrevista_tecnica','psicotecnico'].includes(ca.etapa)) { %><a href="/candidaturas/<%= ca.id %>/evaluaciones/<%= ca.etapa %>" data-modal2 class="btn s">Evaluar y descargar formato</a><% } %></p>
 <section class="caja"><div class="caja-h"><h3>Datos del candidato</h3></div><div class="caja-b">
 <table class="kv"><tr><th>Correo</th><td><%= ca.email || '—' %></td></tr><tr><th>Teléfono</th><td><%= ca.telefono || '—' %></td></tr><tr><th>Cédula</th><td><%= ca.cedula || '—' %></td></tr>
 <% if (ca.motivo_rechazo) { %><tr><th>Motivo de rechazo</th><td><%= ca.motivo_rechazo %></td></tr><% } %></table>
@@ -70,7 +72,7 @@
 <% if (defsEmp.length) { %><fieldset><legend>Datos adicionales del empleado</legend><%- include('partials/campos_form', { defs: defsEmp, vals: ficha.campos, k: 'fe' + ingreso.id }) %></fieldset><% } %>
 <p class="act"><button class="btn p">Confirmar ingreso</button></p></form>
 <details><summary>No se presentó</summary><form method="post" action="/ingresos/<%= ingreso.id %>/no-ingreso" data-confirm="La plaza queda libre. La requisición no se reabre: si hace falta, pide otra." data-ok="Registrar" data-peligro><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="req" value="<%= ca.requisicion_id %>"><input type="hidden" name="cand" value="<%= ca.id %>">
-<label for="ni-<%= ingreso.id %>">Motivo</label><input id="ni-<%= ingreso.id %>" name="motivo" required><p class="act"><button class="btn d">Registrar</button></p></form></details>
+<%- include('partials/cierre_elegible',{motivos:motivosCierre,p:'no-ingreso'}) %><p class="act"><button class="btn d">Registrar</button></p></form></details>
 <% } else if (ingreso.estado === 'activo') { %><p>Ingresó el <b><%= fd(ingreso.fecha_ingreso) %></b><%= ingreso.plaza_codigo ? ' en la plaza ' + ingreso.plaza_codigo : '' %>. Confirmó: <%= ingreso.confirmado_por_nombre || '—' %>.</p>
 <% } else { %><p class="mu">Ingreso cerrado (<%= ingreso.estado === 'no_ingreso' ? 'no se presentó' : ingreso.estado %>)<%= ingreso.motivo_cierre ? ': ' + ingreso.motivo_cierre : '' %>.</p><% } %></div></section><% } %>
 <% if (activa) { %>
@@ -79,6 +81,10 @@
 <% if (siguiente) { %><% if (bloqueos.length) { %><div class="flash err" role="alert"><b>No puede avanzar todavía</b><ul><% bloqueos.forEach(b => { %><li><%= b %></li><% }) %></ul></div><% } %>
 <form method="post" action="/candidaturas/<%= ca.id %>/avanzar" class="act"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="req" value="<%= ca.requisicion_id %>"><button class="btn p">Avanzar a <%= siguiente.nombre %></button></form><% } %>
 <details><summary>Rechazar la candidatura</summary><form method="post" action="/candidaturas/<%= ca.id %>/rechazar"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="req" value="<%= ca.requisicion_id %>">
-<label for="mv">Motivo (obligatorio; no cierra la requisición)</label><input id="mv" name="motivo" required><p class="act"><button class="btn d">Rechazar</button></p></form></details>
+<%- include('partials/cierre_elegible',{motivos:motivosCierre,p:'cerrar-cand'}) %><p class="act"><button class="btn d">Cerrar candidatura</button></p></form></details>
 </div></section>
-<% } else if (!ingreso) { %><p class="empty">Esta candidatura está cerrada.</p><% } %>
+<% } else if (!ingreso) { %><p class="empty">Esta candidatura está cerrada.</p>
+<% if(et?.clase==='cierre' && !ca.cierre_clasificacion){ %><details><summary>Clasificar cierre histórico en Elegibles</summary>
+<form method="post" action="/candidaturas/<%= ca.id %>/clasificar"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="req" value="<%= ca.requisicion_id %>">
+<%- include('partials/cierre_elegible',{motivos:motivosCierre,p:'clasificar',previo:ca.motivo_rechazo}) %><p class="act"><button class="btn">Guardar clasificación</button></p></form></details><% } %>
+<% } %>

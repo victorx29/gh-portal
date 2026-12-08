@@ -1,0 +1,6 @@
+<%- include('partials/head') %>
+<div class="top"><div><p class="crumb"><a href="/pipeline?abrir=<%= r.id %>"><%= r.codigo %></a></p><h1>Evaluaciones técnicas</h1></div></div>
+<section class="caja"><div class="caja-b">
+<% if(!a.length){ %><p class="empty">Todavía no hay candidaturas en la etapa técnica ni evaluaciones guardadas.</p><% } %>
+<ul><% a.forEach(x=>{ %><li><a href="/candidaturas/<%= x.id %>/evaluaciones/entrevista_tecnica" data-modal><%= x.nombre %> · <%= x.postulacion %></a></li><% }) %></ul></div></section>
+<%- include('partials/foot') %>

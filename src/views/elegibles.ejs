@@ -1,0 +1,16 @@
+<%- include('partials/head') %>
+<div class="top"><div><h1>Elegibles</h1><p class="sub">Fichas, CV e historial por requisición.</p></div><div class="row"><a class="btn p" href="/elegibles/cargar" data-modal>Cargar CV</a></div></div>
+<form class="filtros" method="get" action="/elegibles">
+<div><label for="el-q">Nombre, apellido o profesión</label><input id="el-q" name="q" type="search" value="<%= f.q %>"></div>
+<div><label for="el-ref">Referido por</label><input id="el-ref" name="referido" value="<%= f.referido %>"></div>
+<div><label for="el-est">Estado</label><select id="el-est" name="estado"><option value="">Todos</option><% Object.entries(estados).forEach(([k,v])=>{ %><option value="<%= k %>" <%= f.estado===k?'selected':'' %>><%= v %></option><% }) %></select></div>
+<div class="end"><button class="btn">Aplicar</button> <a class="btn g" href="/elegibles">Limpiar</a></div></form>
+<section class="caja"><div class="caja-h"><h2>Personas</h2></div><div class="caja-b">
+<% if (!fs.length) { %><p class="empty">Sin resultados.</p><% } else { %><div class="tw"><table class="mid"><thead><tr><th>Persona</th><th>Profesión</th><th>Referido por</th><th>Estado</th></tr></thead><tbody>
+<% fs.forEach(e=>{ %><tr><td><a href="/elegibles/<%= e.candidato_id %>"><%= e.nombre %></a></td><td><%= e.profesion || '—' %></td><td><%= e.referido_por || '—' %></td><td><%= estados[e.estado] %></td></tr><% }) %>
+</tbody></table></div><% } %>
+<% const pag = n=>'/elegibles?'+new URLSearchParams({q:f.q,referido:f.referido,estado:f.estado,pagina:n}); %>
+<div class="act"><% if(f.pagina>1){ %><a class="btn" href="<%= pag(f.pagina-1) %>">Anterior</a><% } %><% if(fs.length===100){ %><a class="btn" href="<%= pag(f.pagina+1) %>">Siguiente</a><% } %></div></div></section>
+<section class="caja"><div class="caja-h"><h2>Lotes recientes</h2></div><div class="caja-b">
+<% if (!lotes.length) { %><p class="empty">Todavía no hay lotes.</p><% } %><ul><% lotes.forEach(l=>{ %><li><a href="/elegibles/lotes/<%= l.id %>">Lote #<%= l.id %></a> · <%= l.pendientes %> de <%= l.total %> por confirmar</li><% }) %></ul></div></section>
+<%- include('partials/foot') %>

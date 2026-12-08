@@ -120,7 +120,12 @@ r.post('/empleados/equivalencias/aplicar', gh, hacer(async req => {
 }, 'Equivalencias guardadas. Vuelve a subir el Listado para revisarlo con ellas', '/empleados/importar'));
 
 // ---- Plazas por regularizar (las crea la carga inicial) ----
-r.get('/config/plantilla/conciliacion', gh, w(async (req, res) => res.render('conciliacion', { title: 'Conciliación de personas y plazas', nav: 'config', sub: 'conciliacion', c: await EM.conciliacion(req.user) })));
+r.get('/config/plantilla/conciliacion', gh, w(async (req, res) => {
+  const c = await EM.conciliacion(req.user);
+  const z = await PL.porRegularizar();
+  if (!z.length) return res.redirect('/empleados');
+  res.render('conciliacion', { title: 'Conciliación de personas y plazas', nav: 'config', sub: 'conciliacion', c });
+}));
 r.get('/config/plantilla/por-regularizar', gh, w(async (req, res) => res.render('por_regularizar', { title: 'Plazas por regularizar', nav: 'config', sub: 'porreg', zs: await PL.porRegularizar() })));
 r.get('/config/plazas/:id(\\d+)/regularizar', gh, w(async (req, res) => {
   const z = (await PL.porRegularizar()).find(x => x.id === +req.params.id); if (!z) throw E(404, 'La plaza no está por regularizar');

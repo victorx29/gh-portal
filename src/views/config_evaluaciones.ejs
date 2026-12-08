@@ -1,0 +1,7 @@
+<%- include('partials/head') %>
+<div class="top"><div><p class="crumb"><a href="/config/elegibles">Elegibles</a></p><h1>Formatos de evaluación</h1></div></div>
+<% plantillas.forEach(p=>{ %><section class="caja"><div class="caja-h"><h2><%= tipos[p.etapa].nombre %></h2><span class="chip">Versión <%= p.version %></span></div><div class="caja-b">
+<form method="post" action="/config/elegibles/formatos/<%= p.etapa %>"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<label for="formato-<%= p.etapa %>">Criterios de 1 a 5 (uno por línea)</label><textarea id="formato-<%= p.etapa %>" name="criterios" rows="8" maxlength="5000"><%= p.criterios.join('\n') %></textarea>
+<p class="act"><button class="btn p">Guardar nueva versión</button></p></form></div></section><% }) %>
+<%- include('partials/foot') %>

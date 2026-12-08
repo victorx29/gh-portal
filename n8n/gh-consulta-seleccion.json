@@ -1,0 +1,46 @@
+{
+  "name": "GH · Consulta de evento de Selección",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            { "name": "evento_id" },
+            { "name": "token" },
+            { "name": "uso" }
+          ]
+        }
+      },
+      "id": "a77a36c7-c0f7-4770-a203-d61c46387651",
+      "name": "Entrada desde notificaciones",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'http://REEMPLAZAR-PORTAL:3000/api/seleccion/eventos/' + encodeURIComponent($json.evento_id) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": { "parameters": [{ "name": "uso", "value": "={{ $json.uso || 'solicitante' }}" }] },
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "x-gh-event-token", "value": "={{ $json.token }}" }] },
+        "options": { "timeout": 5000 }
+      },
+      "id": "1899baae-69d4-4aba-91c5-08d052974cdb",
+      "name": "Consultar evento en el portal",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [260, 0]
+    }
+  ],
+  "connections": {
+    "Entrada desde notificaciones": {
+      "main": [[{ "node": "Consultar evento en el portal", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1", "saveDataErrorExecution": "none", "saveDataSuccessExecution": "none", "saveManualExecutions": false },
+  "pinData": {}
+}

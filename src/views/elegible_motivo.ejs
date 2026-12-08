@@ -1,0 +1,6 @@
+<div class="mh"><h2><%= title %></h2><button data-close type="button" class="btn">Cerrar</button></div>
+<form method="post" action="/config/elegibles/motivos/<%= x?.id || 'nuevo' %>"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<label for="emot-n">Nombre</label><input id="emot-n" name="nombre" maxlength="100" value="<%= x?.nombre || '' %>" required>
+<label for="emot-e">Clasificación</label><select id="emot-e" name="clasificacion"><% Object.entries(estados).forEach(([k,v])=>{ %><option value="<%= k %>" <%= k===x?.clasificacion?'selected':'' %>><%= v %></option><% }) %></select>
+<% if(x){ %><label class="chk"><input type="checkbox" name="activo" <%= x.activo?'checked':'' %>> Activo</label><% } %>
+<p class="act"><button class="btn p">Guardar</button></p></form>

@@ -1,9 +1,10 @@
 # ESTADO.md — actualizar en cada entrega
 
-Última revisión: 30-11-2026, contra el código `gh-portal` 0.9.6 (migraciones 001–021).
+Última revisión: 08-12-2026, contra el código `gh-portal` 0.9.6.1 (migraciones 001–022).
 
 ## Versión
-- **Preparada:** 0.9.6, expediente documental de empleados. Incluye migración 021 y aviso de vencimiento por n8n. Pendiente de instalar y verificar en EasyPanel.
+- **Preparada:** 0.9.6.1, Elegibles, entrevistas, recordatorio de correo, favicon y acceso contextual a Conciliación. Incluye migración 022.
+- **Aprobada por Victor en pruebas:** 0.9.6, expediente documental de empleados.
 - **Entregada previamente:** 0.9.5.2 (24-11-2026): menú «Selección» con la bandeja de requisiciones en Selección, papeles de botón
   por reglas comunes del CSS y fase visual 2 (Requisiciones y Selección en cajas y secciones). Sin migración.
 - **Entregadas antes:** 0.9.5.1 (rediseño «A + B»; Victor ya la ve en el portal, confirmar si está en EasyPanel) y 0.9.5.
@@ -19,6 +20,7 @@
 - **Producción:** no existe. Se crea con la 1.0.
 
 ## Hecho por versión
+- **0.9.6.1:** base de Elegibles, carga de CV fuera de requisiciones, motivos de cierre y criterios mínimos configurables, selector para postular, evaluaciones técnica y psicotécnica con PDF e historial. El solicitante accede a la ficha técnica de sus requisiciones. Se agrega el contrato de eventos mínimos de Selección como activación coordinada con n8n.
 - **0.9.6:** expediente por persona desde Empleados e Ingreso. Categorías configurables, documentos requeridos al confirmar ingreso, descargas, filtros, historial de selección vinculado, auditoría, sustitución, renovación y retiro con motivo. Recordatorios para los roles elegidos entre GH y superadmin. Elegibles queda para 0.9.6.1 y los permisos configurables por módulo para 0.9.7.
 - **0.5:** estructura con vigencia, roles por unidad, aprobación por ascenso, carga masiva Excel, Configuración.
 - **0.6 (incluye 0.5.1):** divisiones; razón social como nombre principal; dirección fiscal; Perfiles y Cargos

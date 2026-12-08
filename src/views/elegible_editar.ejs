@@ -1,0 +1,7 @@
+<div class="mh"><h2>Editar ficha</h2><button data-close type="button" class="btn">Cerrar</button></div>
+<form method="post" action="/elegibles/<%= e.candidato_id %>"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<%- include('partials/elegible_campos',{d:{...e,nombre:e.nombres || e.nombre,apellido:e.apellidos},ref:e.referido_por,p:'edit-el',ced:false}) %>
+<label for="ee-estado">Estado</label><select id="ee-estado" name="estado"><% Object.entries(estados).forEach(([k,v])=>{ %><option value="<%= k %>" <%= k===e.estado?'selected':'' %>><%= v %></option><% }) %></select>
+<label for="ee-motivo">Motivo si cambia el estado</label><input id="ee-motivo" name="motivo" maxlength="1000">
+<% if(e.estado==='no_contactar'){ %><label class="chk"><input type="checkbox" name="reautoriza"> La persona autorizó que la volvamos a contactar.</label><% } %>
+<p class="act"><button class="btn p">Guardar</button></p></form>

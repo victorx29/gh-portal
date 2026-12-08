@@ -251,6 +251,17 @@ antes funcionaba.
 
 Ejecución del 30-11-2026 en PostgreSQL embebido (PGlite) con datos ficticios: flujos principales EXP-01 a EXP-07, instalación limpia y actualización desde el esquema 020 con una ficha previa. Modales comprobados en Edge de escritorio y móvil. Pendiente la parte de EXP-08 en EasyPanel y el envío mediante el flujo real de n8n.
 
+### Elegibles y evaluaciones (0.9.6.1)
+
+| ID | Prueba crítica |
+|---|---|
+| ELE-01 | Cerrar una candidatura por oferta no aceptada. Conservar su CV, requisición, comentario y versiones de evaluación. Repostular a otra requisición y evitar duplicados en la misma. |
+| ELE-02 | Cargar varios CV, simular lectura de un CV incompleto y otro con contacto válido, revisar coincidencias y confirmar las fichas completas sin perder las excepciones. |
+| ELE-03 | Un candidato que pidió que no lo contacten queda fuera del selector. Rehabilitarlo solo con autorización expresa de la persona y auditando el motivo. |
+| EVA-01 | El solicitante abre y descarga su ficha técnica precargada, guarda una evaluación y consulta sus versiones. Otro solicitante recibe 403. Psicotécnica se consulta solo con GH o superadmin. |
+| N8N-02 | Probar el OCR local y un evento mínimo. La misma credencial con un token de otro evento se rechaza. El flujo recibe un destinatario por consulta, sin credenciales, CV o resultados psicotécnicos en el cuerpo de datos. |
+| UX-01 | Un error de login conserva correo y clave en el formulario. Al reabrir el login se recuerda solo el correo si se marcó la casilla. Comprobar favicon y que Conciliación quede fuera de Configuración y solo se acceda desde Empleados si hay plazas pendientes. |
+
 ## 10d. Postulados con análisis de CV por IA (0.9.0)
 
 | ID | Prueba | Tipo | Origen |

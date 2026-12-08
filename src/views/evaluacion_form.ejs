@@ -1,0 +1,22 @@
+<div class="mh"><div><h2><%= title %></h2><p class="sub"><%= a.postulacion %> · <%= a.cargo %></p></div><button type="button" class="btn" data-close>Cerrar</button></div>
+<% const base='/candidaturas/'+a.id+'/evaluaciones/'+etapa, editable=a.editable&&(!v||v.id===h[0]?.id), x=v?.respuestas||{}; %>
+<section class="caja"><div class="caja-h"><h3><%= a.nombre %></h3><a href="<%= base %>/formato.pdf<%= v?'?v='+v.id:'' %>" class="btn" data-sin-carga>Descargar formato PDF</a></div>
+<div class="caja-b"><p class="sub"><%= tipo.codigo %> · Plantilla v<%= plantilla.version %> · <%= a.requisicion %></p>
+<% if(v){ %><p class="sub">Registró <%= v.autor %> · <%= new Date(v.creado_en).toLocaleString('es-VE',{timeZone:'America/Caracas'}) %></p><% } %>
+<% if(preguntas.length){ %><details><summary>Preguntas sugeridas por IA</summary><p class="sub">Revisa cuáles corresponden al cargo antes de incluirlas.</p><ul><% preguntas.forEach(q=>{ %><li><%= q %></li><% }) %></ul></details><% } %>
+<form method="post" action="<%= base %>" data-sin-volver><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="anterior" value="<%= v?.id || '' %>"><input type="hidden" name="version" value="<%= plantilla.version %>">
+<fieldset <%= editable?'':'disabled' %>><legend>Evaluación</legend>
+<div class="g2"><div><label for="eva-fecha">Fecha</label><input id="eva-fecha" type="date" name="fecha" value="<%= x.fecha || '' %>"></div>
+<div><label for="eva-pro">Profesión</label><input id="eva-pro" name="profesion" value="<%= x.profesion || a.profesion || '' %>" maxlength="150"></div>
+<div><label for="eva-exp">Experiencia</label><input id="eva-exp" name="experiencia" value="<%= x.experiencia || a.experiencia || '' %>" maxlength="150"></div></div>
+<% if(plantilla.criterios.length){ %><p class="sub">Califica de 1 a 5, donde 5 es la calificación más alta.</p><% } %>
+<% plantilla.criterios.forEach((n,i)=>{ %><div class="g2"><div><label for="eva-p<%= i %>"><%= n %></label><select id="eva-p<%= i %>" name="p<%= i %>"><option value="">Sin calificar</option><% [1,2,3,4,5].forEach(p=>{ %><option value="<%= p %>" <%= x.items?.[i]?.puntaje===p?'selected':'' %>><%= p %></option><% }) %></select></div>
+<div><label for="eva-e<%= i %>">Evidencia</label><input id="eva-e<%= i %>" name="e<%= i %>" maxlength="500" value="<%= x.items?.[i]?.evidencia || '' %>"></div></div><% }) %>
+<label for="eva-preg">Preguntas aplicadas y respuestas</label><textarea id="eva-preg" name="preguntas" rows="4" maxlength="2500"><%= x.preguntas || '' %></textarea>
+<label for="eva-c">Conclusión y observaciones</label><textarea id="eva-c" name="comentario" rows="3" maxlength="1500"><%= v?.comentario || '' %></textarea>
+<label for="eva-r">Resultado</label><select id="eva-r" name="resultado"><% Object.entries(estados).sort(([k],[j])=>(k==='pendiente'?-1:0)-(j==='pendiente'?-1:0)).forEach(([k,n])=>{ %><option value="<%= k %>" <%= v?.resultado===k?'selected':'' %>><%= n %></option><% }) %></select>
+<label for="eva-m">Motivo si no fue apto</label><input id="eva-m" maxlength="500" name="motivo" value="<%= x.motivo || '' %>">
+<% if(a.gh && etapa==='entrevista_tecnica'){ %><label class="chk"><input type="checkbox" name="compartir_ia" <%= v?.compartir_ia?'checked':'' %>> Permitir que el próximo análisis de CV use las calificaciones de esta entrevista como contexto.</label><% } %>
+<% if(editable){ %><p class="act"><button class="btn p">Guardar evaluación</button></p><% } %></fieldset>
+</form></div></section>
+<% if(h.length){ %><details class="caja"><summary>Versiones guardadas</summary><ul><% h.forEach(j=>{ %><li><a href="<%= base %>?v=<%= j.id %>" data-modal>Versión #<%= j.id %></a> · <%= estados[j.resultado] %> · <%= j.autor %></li><% }) %></ul></details><% } %>

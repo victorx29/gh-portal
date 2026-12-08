@@ -2,7 +2,7 @@
 <% const fd = s => !s ? '—' : s instanceof Date ? s.toLocaleDateString('es-VE') : String(s).slice(0, 10).split('-').reverse().join('/'); %>
 <div class="top"><div><h1>Empleados</h1><p class="sub">Base de empleados del grupo. La ficha completa (con datos personales) es solo de Gestión Humana y cada consulta queda registrada.</p></div>
 <div class="row"><a class="btn" href="/organigrama"><%- ic('estructura') %>Organigrama</a><a class="btn" href="/empleados/nuevo"><%- ic('mas') %>Alta manual</a><a class="btn p" href="/empleados/importar"><%- ic('subir') %>Importar Listado de Activos</a></div></div>
-<% if (porReg) { %><p class="flash" role="status"><b><%= porReg %> plaza<%= porReg > 1 ? 's' : '' %> por regularizar.</b> Las creó la carga inicial para personas sin plaza autorizada: no cuentan en el HC hasta que GH las regularice. <a href="/config/plantilla/por-regularizar">Revisarlas</a></p><% } %>
+<% if (porReg) { %><p class="flash" role="status"><b><%= porReg %> plaza<%= porReg > 1 ? 's' : '' %> por regularizar.</b> Quedan fuera del HC hasta regularizarlas. <a href="/config/plantilla/por-regularizar">Revisarlas</a> · <a href="/config/plantilla/conciliacion">Conciliar plazas pendientes</a></p><% } %>
 <form method="get" action="/empleados" class="filtros">
   <div><label for="eq">Buscar</label><input id="eq" name="q" value="<%= f.q %>" placeholder="Nombre o cédula"></div>
   <div><label for="ee">Empresa</label><select id="ee" name="empresa"><option value="">Todas</option><% empresas.forEach(e => { %><option value="<%= e.id %>"<%= String(e.id) === String(f.empresa) ? ' selected' : '' %>><%= e.nombre %></option><% }) %></select></div>

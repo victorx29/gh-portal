@@ -1,0 +1,11 @@
+<%- include('partials/head') %>
+<div class="top"><div><%- include('partials/crumb',{aqui:'Elegibles'}) %><h1>Elegibles</h1></div><div class="row"><a href="/config/elegibles/motivos/nuevo" class="btn" data-modal>Nuevo motivo</a></div></div>
+<%- include('partials/config_nav') %>
+<p class="act"><a class="btn" href="/config/elegibles/formatos">Formatos de evaluación</a></p>
+<section class="caja"><div class="caja-h"><h2>Criterios de CV</h2></div><div class="caja-b">
+<form method="post" action="/config/elegibles"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<div class="g2"><% Object.entries(campos).forEach(([k,v])=>{ %><div><label for="cr-<%= k %>"><%= v %></label><select name="<%= k %>" id="cr-<%= k %>">
+<% [['','Sin regla'],['minimo','Requisito mínimo'],['alerta','Solo mostrar alerta']].forEach(([m,n])=>{ %><option value="<%= m %>" <%= (criterios[k]||'')===m?'selected':'' %>><%= n %></option><% }) %></select></div><% }) %></div><p class="sub">El nombre identifica la ficha y siempre se requiere para guardarla.</p><p class="act"><button class="btn p">Guardar criterios</button></p></form></div></section>
+<section class="caja"><div class="caja-h"><h2>Motivos de cierre</h2></div><div class="tw"><table><thead><tr><th>Motivo</th><th>Clasificación</th><th>Estado</th></tr></thead><tbody>
+<% motivos.forEach(m=>{ %><tr><td><a href="/config/elegibles/motivos/<%= m.id %>" data-modal><%= m.nombre %></a></td><td><%= estados[m.clasificacion] %></td><td><%= m.activo?'Activo':'Inactivo' %></td></tr><% }) %>
+</tbody></table></div></section><%- include('partials/foot') %>

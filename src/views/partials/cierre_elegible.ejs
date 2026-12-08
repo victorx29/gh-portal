@@ -1,0 +1,5 @@
+<label for="<%= p %>-m">Motivo de cierre</label><select id="<%= p %>-m" name="motivo_id" required>
+<option value="">Seleccionar</option><% motivos.forEach(m=>{ %><option value="<%= m.id %>"><%= m.nombre %> · <%= {elegible:'Elegible',revision:'Por revisar',no_contactar:'No contactar'}[m.clasificacion] %></option><% }) %><option value="otro">Otro</option></select>
+<div data-when="motivo_id=otro"><label for="<%= p %>-o">Otro motivo</label><input id="<%= p %>-o" name="otro" maxlength="100">
+<label for="<%= p %>-e">Clasificación</label><select id="<%= p %>-e" name="clasificacion"><option value="revision">Por revisar</option><option value="elegible">Elegible</option><option value="no_contactar">No contactar</option></select></div>
+<label for="<%= p %>-c">Comentario final</label><textarea id="<%= p %>-c" name="motivo" maxlength="2000" required><%= typeof previo==='undefined' ? '' : previo || '' %></textarea>

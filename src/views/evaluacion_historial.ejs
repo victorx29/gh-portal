@@ -1,0 +1,12 @@
+<div class="mh"><div><h2>Historial de selección</h2><p class="sub"><%= a.nombre %> · <%= a.postulacion %></p></div><button type="button" class="btn" data-close>Cerrar</button></div>
+<% const fecha=d=>new Date(d).toLocaleString('es-VE',{timeZone:'America/Caracas'}); %>
+<% if(archivos.length){ %><section class="caja"><div class="caja-h"><h3>Versiones del CV</h3></div><div class="caja-b"><ul><% archivos.forEach(v=>{ %><li><a href="/cv/<%= v.id %>" data-sin-carga><%= v.nombre_original %></a> · <%= fecha(v.subido_en) %></li><% }) %></ul></div></section><% } %>
+<section class="caja"><div class="caja-h"><h3>Evaluaciones con formato</h3></div><div class="caja-b">
+<% if(!evaluaciones.length){ %><p class="empty">Sin evaluaciones guardadas.</p><% } %>
+<ul><% evaluaciones.forEach(e=>{ %><li><a href="/candidaturas/<%= a.id %>/evaluaciones/<%= e.etapa %>?v=<%= e.id %>" data-modal><%= etapas[e.etapa]?.nombre %></a> · <%= estados[e.resultado] %> · <%= fecha(e.creado_en) %></li><% }) %></ul></div></section>
+<section class="caja"><div class="caja-h"><h3>Registros de etapas</h3></div><div class="caja-b">
+<% revisiones.forEach(e=>{ %><div class="log"><b><%= e.etapa.replaceAll('_',' ') %> · <%= estados[e.registro.resultado] %></b> · <%= fecha(e.creado_en) %><% if(e.registro.nota){ %><p><%= e.registro.nota %></p><% } %></div><% }) %></div></section>
+<section class="caja"><div class="caja-h"><h3>Análisis de IA del CV</h3></div><div class="caja-b">
+<% analisis.forEach(a=>{ const x=a.resultado||{}; %><details><summary>#<%= a.id %> · <%= fecha(a.solicitado_en) %> · <%= a.puntaje ?? a.estado %></summary>
+<p class="sub"><%= a.modelo || '' %></p><p><%= x.resumen || '' %></p><% if(Array.isArray(x.criterios)){ %><ul><% x.criterios.forEach(c=>{ %><li><%= c.nombre %> · <%= c.puntaje %>/5 · <%= c.evidencia %></li><% }) %></ul><% } %>
+<% [['Fortalezas',x.fortalezas],['Brechas',x.brechas],['Preguntas',x.preguntas],['Alertas',x.alertas]].forEach(([n,z])=>{ if(Array.isArray(z)&&z.length){ %><p><b><%= n %></b></p><ul><% z.forEach(j=>{ %><li><%= j %></li><% }) %></ul><% } }) %></details><% }) %></div></section>

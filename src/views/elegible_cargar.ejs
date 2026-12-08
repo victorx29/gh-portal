@@ -1,0 +1,8 @@
+<div class="mh"><h2><%= title %></h2><button data-close type="button" class="btn">Cerrar</button></div>
+<form method="post" action="<%= destino?'/elegibles/'+destino.candidato_id+'/actualizar-cv':'/elegibles/cargar' %>?_csrf=<%= csrf %>" enctype="multipart/form-data" data-carga="Subiendo los CV…">
+<% if(destino){ %><p><%= destino.nombre %></p><% } %>
+<label for="el-cvs">Archivos (5 MB por CV)</label><input id="el-cvs" name="cvs" type="file" accept="<%= ext.join(',') %>" <%= destino?'':'multiple' %> required>
+<label for="el-referido">Referido por (opcional<%= destino?'':' para todo el lote' %>)</label><input name="referido_por" id="el-referido" maxlength="160" value="<%= destino?.referido_por || '' %>">
+<label class="chk"><input name="consentimiento" type="checkbox" required> Confirmo que GH está autorizada para tratar y conservar estos CV.</label>
+<% if(!lectura){ %><p class="sub">La lectura en n8n no está configurada. Puedes completar la ficha manualmente.</p><% } %>
+<p class="act"><button class="btn p">Cargar</button></p></form>

@@ -78,12 +78,17 @@ async function confirmarIngreso(u, relId, b) {
 }
 
 // La persona no se presentó: la plaza queda libre (la requisición no se reabre; GH pide otra si hace falta)
-async function noIngreso(u, relId, motivo) {
+async function noIngreso(u, relId, motivo, clasificacion) {
   ghOnly(u);
   motivo = String(motivo || '').trim(); if (!motivo) throw E(400, 'Indica el motivo');
   return tx(async c => {
     const rl = (await c.query('select * from relacion_laboral where id=$1 for update', [relId])).rows[0]; if (!rl) throw E(404, 'Ingreso no encontrado');
     if (rl.estado !== 'por_ingresar') throw E(400, 'Solo un ingreso pendiente se puede marcar como «no se presentó»');
+    if (rl.candidatura_id && clasificacion) {
+      const ca = (await c.query('select id,candidato_id from candidatura where id=$1 for update',[rl.candidatura_id])).rows[0];
+      const cierre = await require('./elegibles').cerrarC(c,u,ca,clasificacion);
+      await c.query('update candidatura set cierre_clasificacion=$2 where id=$1',[ca.id,cierre]);
+    }
     await c.query(`update relacion_laboral set estado='no_ingreso', cerrado_por=$2, motivo_cierre=$3 where id=$1`, [relId, u.id, motivo]);
     await hist(c, u, relId, 'no_ingreso', { motivo });
   });

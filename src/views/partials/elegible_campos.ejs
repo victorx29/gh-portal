@@ -1,0 +1,4 @@
+<div class="g2"><% [['nombre','Nombres'],['apellido','Apellidos'],['email','Correo'],['telefono','Teléfono'],['profesion','Profesión']].concat(ced?[['cedula','Cédula']]:[]).forEach(([k,n])=>{ %>
+<div><label for="<%= p %>-<%= k %>"><%= n %></label><input id="<%= p %>-<%= k %>" name="<%= k %>" value="<%= d[k] || '' %>" maxlength="160" <%= k==='nombre'?'required':'' %>></div><% }) %></div>
+<label for="<%= p %>-ref">Referido por</label><input id="<%= p %>-ref" name="referido_por" value="<%= ref || '' %>" maxlength="160">
+<label for="<%= p %>-exp">Experiencia</label><textarea id="<%= p %>-exp" name="experiencia" rows="2" maxlength="400"><%= d.experiencia || '' %></textarea>

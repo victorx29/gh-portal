@@ -18,7 +18,8 @@ r.get('/candidaturas/:id', w(async (req, res) => modal(req, res, 'cand_detalle',
 r.post('/candidaturas/:id/registro', hacer((u, id, b) => S.registrar(u, id, b), 'Registro guardado'));
 r.post('/candidaturas/:id/avanzar', hacer((u, id) => S.avanzar(u, id), 'Candidato avanzó de etapa'));
 r.post('/candidaturas/:id(\\d+)/campos', hacer((u, id, b) => S.guardarCampos(u, id, b), 'Datos del candidato guardados'));
-r.post('/candidaturas/:id/rechazar', hacer((u, id, b) => S.rechazar(u, id, b.motivo), 'Candidatura rechazada'));
+r.post('/candidaturas/:id/rechazar', hacer((u, id, b) => S.rechazar(u, id, b), 'Candidatura cerrada'));
+r.post('/candidaturas/:id/clasificar', hacer((u, id, b) => S.rechazar(u, id, b, true), 'Cierre histórico clasificado'));
 // ---- CV, consentimiento y análisis con IA (0.9) ----
 const multer = require('multer'), path = require('path'), fs = require('fs'), crypto = require('crypto'), IA = require('../services/ia'), cfg = require('../config'), { nombreArchivo } = require('../util');
 const LE = require('../services/lectura'), EXT_CV = LE.EXT, MB = LE.MAX_MB * 1024 * 1024;
@@ -115,5 +116,5 @@ r.get('/config/ia/prompt/:tipo(analisis|resumen)/v/:v(\\d+)', soloGHc, w(async (
 
 // Ingreso: GH confirma la fecha real (la persona ocupa la plaza) o registra que no se presentó
 r.post('/ingresos/:id/confirmar', hacer((u, id, b) => EM.confirmarIngreso(u, id, b), 'Ingreso confirmado: la persona ocupa la plaza y su ficha quedó completa'));
-r.post('/ingresos/:id/no-ingreso', hacer((u, id, b) => EM.noIngreso(u, id, b.motivo), 'Registrado: no se presentó. La plaza queda libre'));
+r.post('/ingresos/:id/no-ingreso', hacer((u, id, b) => EM.noIngreso(u, id, b.motivo, b), 'Registrado: no se presentó. La plaza queda libre'));
 module.exports = r;

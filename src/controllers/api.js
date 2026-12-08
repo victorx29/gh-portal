@@ -22,5 +22,14 @@ r.post('/ia/resumen/:id(\\d+)/error', j((id, t, b) => RES.recibirError(id, t, b)
 r.get('/cv/lectura/:id(\\d+)', j((id, t) => LE.datosParaN8n(id, t)));
 r.post('/cv/lectura/:id(\\d+)/resultado', j((id, t, b) => LE.recibirResultado(id, t, b)));
 r.post('/cv/lectura/:id(\\d+)/error', j((id, t, b) => LE.recibirError(id, t, b)));
+const EL = require('../services/elegibles'), EVT = require('../services/seleccion_eventos');
+r.use(['/elegibles','/seleccion'],(_req,res,next)=>{res.set('Cache-Control','private, no-store');next();});
+r.get('/elegibles/cv/:id(\\d+)', j((id, t) => EL.datosCV(id,t)));
+r.post('/elegibles/cv/:id(\\d+)/resultado', j((id, t, b) => EL.resultadoCV(id,t,b)));
+r.post('/elegibles/cv/:id(\\d+)/error', j((id, t, b) => EL.resultadoCV(id,t,b,true)));
+r.get('/seleccion/eventos/:id(\\d{1,18})',async (req,res)=>{
+  try { res.json(await EVT.consultar(req.params.id,req.get('x-gh-event-token'),req.query.uso)); }
+  catch(e) { res.status(e.status||500).json({error:e.status?e.message:'Error interno'}); }
+});
 r.use((req, res) => res.status(404).json({ error: 'No encontrado' }));
 module.exports = r;

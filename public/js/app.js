@@ -165,6 +165,11 @@
   }, true);
   d.addEventListener('submit', e => {
     if (e.defaultPrevented) return;
+    if (e.target.hasAttribute('data-recargar-modal') && e.target.closest('dialog')) {
+      e.preventDefault();
+      const u = new URL(e.target.action); u.search = new URLSearchParams(new FormData(e.target)).toString();
+      abrir(u.pathname + u.search, e.target.closest('dialog')); return;
+    }
     const f = e.target; marcarVolver(f);
     if ((f.getAttribute('method') || '').toLowerCase() !== 'post') { if (!f.target) { clearTimeout(veloT); veloT = setTimeout(() => cargando(true, 'Cargando…'), 300); } return; }   // filtros (GET)
     setTimeout(() => f.querySelectorAll('button, input[type=submit]').forEach(b => { b.disabled = true; }), 0);   // después: el botón pulsado aún viaja con el formulario

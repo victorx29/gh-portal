@@ -1,12 +1,12 @@
-const { tx } = require('../db'), cfg = require('../config'), expediente = require('./expediente');
+const { tx } = require('../db'), cfg = require('../config'), expediente = require('./expediente'), EVT = require('./seleccion_eventos');
 // Destino de cada evento: la lectura de CV (cv.leer) a su flujo; el análisis (cv.*) al flujo de IA o, si no hay, al general; el resto al general
-const destino = tipo => tipo === 'cv.leer' ? cfg.n8n.urlLectura : tipo.startsWith('cv.') ? (cfg.n8n.urlIa || cfg.n8n.url) : cfg.n8n.url;
+const destino = tipo => ['cv.leer','cv.elegible.leer'].includes(tipo) ? cfg.n8n.urlLectura : tipo.startsWith('cv.') ? (cfg.n8n.urlIa || cfg.n8n.url) : cfg.n8n.url;
 async function despachar() {
   // Solo se toman los eventos que tienen destino configurado: los demás esperan (no gastan intentos)
   const filtros = [];
   if (cfg.n8n.url) filtros.push("tipo not like 'cv.%'");
-  if (cfg.n8n.urlIa || cfg.n8n.url) filtros.push("(tipo like 'cv.%' and tipo <> 'cv.leer')");
-  if (cfg.n8n.urlLectura) filtros.push("tipo = 'cv.leer'");
+  if (cfg.n8n.urlIa || cfg.n8n.url) filtros.push("(tipo like 'cv.%' and tipo not in ('cv.leer','cv.elegible.leer'))");
+  if (cfg.n8n.urlLectura) filtros.push("tipo in ('cv.leer','cv.elegible.leer')");
   if (!filtros.length) return;
   await tx(async c => {
     const ev = (await c.query(`select * from evento_outbox where enviado_en is null and cancelado_en is null and intentos<10 and (${filtros.join(' or ')}) order by id limit 20 for update skip locked`)).rows;
@@ -17,8 +17,9 @@ async function despachar() {
           await c.query("update evento_outbox set cancelado_en=now(), ultimo_error='Aviso sin documento vigente o destinatarios' where id=$1", [e.id]);
           continue;
         }
-        const r = await fetch(destino(e.tipo), { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': cfg.n8n.key },
-          body: JSON.stringify({ id: e.id, tipo: e.tipo, payload }), signal: AbortSignal.timeout(8000) });
+        const mensaje = EVT.despacho(e,payload);
+        const r = await fetch(destino(e.tipo), { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': cfg.n8n.key, ...mensaje.headers },
+          body: JSON.stringify({ id: e.id, tipo: e.tipo, payload:mensaje.payload }), signal: AbortSignal.timeout(8000) });
         if (!r.ok) throw new Error('HTTP ' + r.status);
         await c.query('update evento_outbox set enviado_en=now() where id=$1', [e.id]);
       } catch (x) {
