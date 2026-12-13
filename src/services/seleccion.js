@@ -18,7 +18,7 @@ async function tablero(u, reqId) {
   // Puntaje orientativo de la IA: ordena las tarjetas de cada columna (mayor primero); GH decide
   const pts = await IA.puntajes(reqId); cands.forEach(x => { const a = pts.get(x.id); x.ia = a || null; });
   cands.sort((a, b) => ((b.ia && b.ia.estado === 'listo' ? +b.ia.puntaje : -1) - (a.ia && a.ia.estado === 'listo' ? +a.ia.puntaje : -1)) || a.id - b.id);
-  const ing = cands.filter(x => pl.exito && x.etapa === pl.exito.clave).length;
+  const ing = (await q("select count(*)::int n from relacion_laboral where requisicion_id=$1 and estado<>'no_ingreso' and candidatura_id is not null",[reqId])).rows[0].n;
   const activas = new Set(pl.flujo.filter(e => e.clase !== 'exito').map(e => String(e.clave))), act = cands.filter(x => activas.has(String(x.etapa)));
   const resumen = { leyendo: act.filter(x => x.lectura === 'pendiente' && !x.lectura_vencida).length, fallas: act.filter(x => x.lectura === 'error' || x.lectura_vencida).length,
     alertas: act.filter(x => x.alertas > 0).length, sinCedula: act.filter(x => !x.cedula).length, sinLectura: act.filter(x => x.lectura === 'sin_lectura').length };
@@ -149,12 +149,13 @@ async function editarDatos(u, id, b) {
 }
 async function registrar(u, id, b) { const d = await detalle(u, id); if (!d.activa) throw E(400, 'Esta etapa no admite registro'); await PL.registrar(u, 'candidatura', id, d.et, b); }
 
-async function avanzar(u, id) {
+async function avanzar(u, id,desde) {
   ghOnly(u);
   return tx(async c => {
     const ca = (await c.query('select * from candidatura where id=$1 for update', [id])).rows[0]; if (!ca) throw E(404, 'No encontrada');
     const r = (await c.query('select r.*, pf.nombre cargo from requisicion r join perfil_version pv on pv.id=r.perfil_version_id join perfil pf on pf.id=pv.perfil_id where r.id=$1 for update of r', [ca.requisicion_id])).rows[0];
     const pl = await PL.resolver(r.empresa_id, 'seleccion', c), i = pl.flujo.findIndex(e => e.clave === ca.etapa), nxt = pl.flujo[i + 1];
+    if(desde && ca.etapa!==desde) throw E(409,'La candidatura cambió de etapa. Actualiza el tablero.');
     if (i < 0 || !nxt) throw E(400, 'No se puede avanzar desde esta etapa');
     const pr = await PL.problemas(c, 'candidatura', id, pl.flujo[i]); if (pr.length) throw E(400, pr.join('. '));
     await c.query('update candidatura set etapa=$2, actualizada_en=now() where id=$1', [id, nxt.clave]);
@@ -164,8 +165,10 @@ async function avanzar(u, id) {
     // 0.9.4: el nombre que vino del archivo no llega a la ficha del empleado
     if (nxt.clase === 'exito' && cd.nombre_provisional) throw E(400, 'El nombre del candidato es el del archivo del CV: corrígelo en «Editar datos» antes de pasarlo a Ingreso');
     if (nxt.clase === 'exito') {   // ingreso: la persona queda «por ingresar» en la plaza; GH confirma después la fecha real
+      if (r.estado !== 'seleccion' || (await c.query("select count(*)::int n from relacion_laboral where requisicion_id=$1 and estado<>'no_ingreso'",[r.id])).rows[0].n >= r.plazas)
+        throw E(409,'La requisición está cerrada o ya cubrió sus cupos');
       await EM.porIngresarC(c, u, { id }, cd, r);
-      const n = (await c.query('select count(*)::int n from candidatura where requisicion_id=$1 and etapa=$2', [r.id, nxt.clave])).rows[0].n;
+      const n = (await c.query("select count(*)::int n from relacion_laboral where requisicion_id=$1 and estado<>'no_ingreso' and candidatura_id is not null",[r.id])).rows[0].n;
       const rpl = await PL.resolver(r.empresa_id, 'requisicion', c);
       if (n >= r.plazas && r.estado !== rpl.exito.clave) await RS.cambiar(c, u, r, rpl.exito.clave, 'plazas_cubiertas');
     }

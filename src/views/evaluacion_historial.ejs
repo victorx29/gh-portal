@@ -10,3 +10,5 @@
 <% analisis.forEach(a=>{ const x=a.resultado||{}; %><details><summary>#<%= a.id %> · <%= fecha(a.solicitado_en) %> · <%= a.puntaje ?? a.estado %></summary>
 <p class="sub"><%= a.modelo || '' %></p><p><%= x.resumen || '' %></p><% if(Array.isArray(x.criterios)){ %><ul><% x.criterios.forEach(c=>{ %><li><%= c.nombre %> · <%= c.puntaje %>/5 · <%= c.evidencia %></li><% }) %></ul><% } %>
 <% [['Fortalezas',x.fortalezas],['Brechas',x.brechas],['Preguntas',x.preguntas],['Alertas',x.alertas]].forEach(([n,z])=>{ if(Array.isArray(z)&&z.length){ %><p><b><%= n %></b></p><ul><% z.forEach(j=>{ %><li><%= j %></li><% }) %></ul><% } }) %></details><% }) %></div></section>
+
+<% if(sugeridas.length){ %><section class="caja"><div class="caja-h"><h3>Preguntas incorporadas al expediente</h3></div><div class="caja-b"><% sugeridas.forEach(p=>{ %><b><%= fecha(p.creado_en) %></b><ol><% p.preguntas.forEach(x=>{ %><li><%= x %></li><% }) %></ol><% }) %></div></section><% } %>

@@ -21,10 +21,17 @@ async function porIngresarC(c, u, ca, cd, r) {
     const otro = (await c.query(`select t.nombres from relacion_laboral rl join trabajador t on t.id=rl.trabajador_id where rl.plaza_id=$1 and rl.estado='por_ingresar'`, [r.plaza_id])).rows[0];
     if (otro) throw E(400, `La plaza ${z.codigo} ya tiene a ${otro.nombres} por ingresar`);
   }
-  let t = (await c.query('select id from trabajador where cedula=$1', [ced])).rows[0];
+  let t = (await c.query('select id from trabajador where cedula=$1 for update', [ced])).rows[0];
   if (!t) t = (await c.query('insert into trabajador(cedula,nombres,email,telefono) values($1,$2,$3,$4) returning id', [ced, cd.nombre, cd.email, cd.telefono])).rows[0];
-  const id = (await c.query(`insert into relacion_laboral(trabajador_id,empresa_id,unidad_id,cargo,requisicion_id,plaza_id,perfil_version_id,candidatura_id,origen)
-    values($1,$2,$3,$4,$5,$6,$7,$8,'seleccion') returning id`, [t.id, r.empresa_id, r.unidad_id, r.cargo, r.id, r.plaza_id || null, r.perfil_version_id, ca.id])).rows[0].id;
+  const actual = (await c.query("select id,plaza_id,unidad_id,empresa_id from relacion_laboral where trabajador_id=$1 and estado='activo' for update",[t.id])).rows[0];
+  const formativa = r.modalidad && r.modalidad !== 'nomina' ? r.modalidad : null;
+  if ((await c.query("select 1 from relacion_laboral where trabajador_id=$1 and estado='por_ingresar'",[t.id])).rowCount) throw E(409,'Ya hay una incorporación o traslado pendiente para esta persona');
+  if (actual && (formativa || !r.plaza_id || actual.plaza_id === r.plaza_id)) throw E(400,'La persona ya está activa. Revisa su asignación antes de solicitar un movimiento.');
+  if(actual && (actual.empresa_id!==r.empresa_id || !actual.unidad_id || !r.unidad_id ||
+      (actual.unidad_id!==r.unidad_id && !(await c.query('select 1 where unidad_aprobadora($1)=unidad_aprobadora($2)',[actual.unidad_id,r.unidad_id])).rowCount)))
+    throw E(409,'El traslado entre empresas o direcciones requiere revisión de GH. La candidatura sigue en su etapa.');
+  const id = (await c.query(`insert into relacion_laboral(trabajador_id,empresa_id,unidad_id,cargo,requisicion_id,plaza_id,perfil_version_id,candidatura_id,origen,formativa,traslado_origen)
+    values($1,$2,$3,$4,$5,$6,$7,$8,'seleccion',$9,$10) returning id`, [t.id, r.empresa_id, r.unidad_id, r.cargo, r.id, r.plaza_id || null, r.perfil_version_id, ca.id,formativa,actual?.id || null])).rows[0].id;
   await hist(c, u, id, 'por_ingresar', { requisicion: r.codigo, candidatura_id: ca.id });
   return id;
 }
@@ -33,7 +40,7 @@ async function porIngresarC(c, u, ca, cd, r) {
 const deCandidatura = id => q(`select rl.*, z.codigo plaza_codigo, uc.nombre confirmado_por_nombre from relacion_laboral rl left join plaza z on z.id=rl.plaza_id
   left join usuario uc on uc.id=rl.confirmado_por where rl.candidatura_id=$1 order by rl.id desc limit 1`, [id]).then(r => r.rows[0] || null);
 
-// GH confirma el ingreso con la fecha real: la persona ocupa la plaza. Si ya trabajaba en otra plaza, esa relación se cierra (movimiento interno).
+// El ingreso externo y el traslado interno tienen confirmaciones independientes.
 // 0.9.3: con la ficha completa (datos del Listado y campos personalizados obligatorios); sin ella no se confirma.
 async function confirmarIngreso(u, relId, b) {
   ghOnly(u);
@@ -59,12 +66,8 @@ async function confirmarIngreso(u, relId, b) {
       if (ocupa) throw E(400, `La plaza ${z.codigo} sigue ocupada por ${ocupa.nombres}: registra primero su egreso`);
       if (!z.empresa_id) await c.query('update plaza set empresa_id=$2 where id=$1', [z.id, rl.empresa_id]);   // «Por definir» toma la empresa al ingresar la persona
     }
-    // Movimiento interno: la relación activa anterior de la misma persona se cierra el día antes del nuevo ingreso
-    for (const prev of (await c.query(`select * from relacion_laboral where trabajador_id=$1 and estado='activo' and id<>$2 for update`, [rl.trabajador_id, relId])).rows) {
-      const egreso = (await c.query('select greatest($1::date - 1, $2::date)::text d', [fecha, prev.fecha_ingreso || fecha])).rows[0].d;
-      await c.query(`update relacion_laboral set estado='movido', fecha_egreso=$2, cerrado_por=$3, motivo_cierre=$4 where id=$1`, [prev.id, egreso, u.id, 'Movimiento interno' + (z ? ' a la plaza ' + z.codigo : '')]);
-      await hist(c, u, prev.id, 'movido', { a_relacion: relId, fecha_egreso: egreso });
-    }
+    if (rl.traslado_origen || (await c.query("select 1 from relacion_laboral where trabajador_id=$1 and estado='activo'",[rl.trabajador_id])).rowCount)
+      throw E(409,'Esta persona ya trabaja en el grupo. GH debe confirmar su traslado.');
     await c.query(`update relacion_laboral set estado='activo', fecha_ingreso=$2, confirmado_por=$3, confirmado_en=now() where id=$1`, [relId, fecha, u.id]);
     const tr = (await c.query('select campos from trabajador where id=$1', [rl.trabajador_id])).rows[0];
     await FI.guardarC(c, rl.trabajador_id, relId, datos, FI.leerCampos(defs, b, tr.campos, true));
@@ -74,6 +77,32 @@ async function confirmarIngreso(u, relId, b) {
     await c.query('insert into evento_outbox(tipo,payload) values($1,$2)', ['ingreso.confirmado', { relacion_id: relId, requisicion_id: rl.requisicion_id,
       persona: { nombre: [t.nombres, t.apellidos].filter(Boolean).join(' '), email: t.email }, cargo: rl.cargo, plaza: z && z.codigo, fecha_ingreso: fecha, confirmado_por: u.nombre,
       url: rl.requisicion_id ? RS.urlReq(rl.requisicion_id) : null, detalle: rl.requisicion_id ? await RS.detalleEvento(c, rl.requisicion_id) : null }]);
+  });
+}
+
+async function confirmarTraslado(u,id,b) {
+  ghOnly(u);
+  return tx(async c=>{
+    const p=(await c.query('select * from relacion_laboral where id=$1 for update',[id])).rows[0];
+    if (!p?.traslado_origen || p.estado!=='por_ingresar') throw E(409,'El traslado no está pendiente');
+    await expediente.persona(u,p.trabajador_id,c,true);
+    const a=(await c.query("select * from relacion_laboral where id=$1 and trabajador_id=$2 and estado='activo' for update",[p.traslado_origen,p.trabajador_id])).rows[0];
+    const mismaDireccion=a && a.unidad_id && p.unidad_id && (a.unidad_id===p.unidad_id ||
+      (await c.query('select 1 where unidad_aprobadora($1)=unidad_aprobadora($2)',[a.unidad_id,p.unidad_id])).rowCount);
+    if (!a || a.empresa_id!==p.empresa_id || !mismaDireccion) throw E(409,'El origen cambió o pertenece a otra empresa o dirección. Requiere revisión de GH.');
+    const z=(await c.query('select * from plaza where id=$1 for update',[p.plaza_id])).rows[0];
+    const hoy=(await c.query('select current_date::text d')).rows[0].d;
+    if (!fechaOk(b.fecha) || new Date(b.fecha).toISOString().slice(0,10)!==b.fecha || b.fecha>hoy || !(await c.query('select 1 where $1::date > $2::date',[b.fecha,a.fecha_ingreso])).rowCount) throw E(400,'Revisa la fecha efectiva del traslado');
+    if (!z || z.modalidad!=='nomina' || (z.empresa_id && z.empresa_id!==p.empresa_id) ||
+        !(await c.query('select 1 from puesto pu join perfil_version pv on pv.perfil_id=pu.perfil_id where pu.id=$1 and pu.unidad_id=$2 and pu.activo and pv.id=$3',[z.puesto_id,p.unidad_id,p.perfil_version_id])).rowCount ||
+        z.id===a.plaza_id || z.congelada || z.por_regularizar || (await c.query("select 1 from plaza where id=$1 and (desde>$2::date or hasta<=$2::date)",[p.plaza_id,b.fecha])).rowCount)
+      throw E(409,'La plaza de destino debe estar autorizada y disponible');
+    if ((await c.query("select 1 from relacion_laboral where plaza_id=$1 and id<>$2 and (estado in ('activo','por_ingresar') or (estado in ('movido','egresado') and fecha_egreso >= $3))",[z.id,id,b.fecha])).rowCount) throw E(409,'La plaza está ocupada o reservada en ese período');
+    if(!z.empresa_id) await c.query('update plaza set empresa_id=$2 where id=$1',[z.id,p.empresa_id]);
+    await c.query("update relacion_laboral set estado='movido', fecha_egreso=$2::date-1,cerrado_por=$3,motivo_cierre='Traslado por selección interna' where id=$1",[a.id,b.fecha,u.id]);
+    await c.query("update relacion_laboral set estado='activo',fecha_ingreso=$2,origen='traslado',reubicada_desde=$3,tipo_reubicacion='traslado',tipo_empleado=$4,ubicacion=$5,fecha_fin_contrato=$6,confirmado_por=$7,confirmado_en=now() where id=$1",[id,b.fecha,a.id,a.tipo_empleado,a.ubicacion,a.fecha_fin_contrato,u.id]);
+    await hist(c,u,a.id,'movido',{destino:id,fecha:b.fecha});
+    await hist(c,u,id,'traslado',{origen:a.id,fecha:b.fecha});
   });
 }
 
@@ -114,7 +143,7 @@ async function listar(u, f = {}) {
   if (f.estado === 'activo' || !f.estado) w.push("x.estado = 'activo'"); else if (f.estado === 'egresado') w.push("x.estado in ('egresado','no_ingreso')");
   if (f.unidad) add('x.unidad_id = any($?)', f.unidades || [+f.unidad]);
   const defs = await FI.campos('empleado');
-  const filas = (await q(`select t.id, t.nombres, t.fecha_nacimiento, t.sexo, t.nivel_academico, t.titulo, t.hijos, t.campos, x.ubicacion, x.tipo_empleado, x.cargo, x.estado, x.fecha_ingreso, x.fecha_egreso, x.origen, z.codigo plaza, z.por_regularizar, un.nombre unidad, un.codigo unidad_codigo,
+  const filas = (await q(`select t.id, t.nombres, exists(select 1 from foto_empleado ft where ft.trabajador_id=t.id) tiene_foto, t.fecha_nacimiento, t.sexo, t.nivel_academico, t.titulo, t.hijos, t.campos, x.ubicacion, x.tipo_empleado, x.cargo, x.estado, x.fecha_ingreso, x.fecha_egreso, x.origen, z.codigo plaza, z.por_regularizar, un.nombre unidad, un.codigo unidad_codigo,
       coalesce(e.siglas, e.razon_social) empresa
     from trabajador t join lateral (select * from relacion_laboral r where r.trabajador_id=t.id order by (r.estado='activo') desc, r.id desc limit 1) x on true
     left join plaza z on z.id=x.plaza_id left join unidad un on un.id=x.unidad_id left join empresa e on e.id=x.empresa_id
@@ -136,7 +165,10 @@ async function ficha(u, id) {
   const consultas = (await q(`select c.fecha, us.nombre from consulta_ficha c join usuario us on us.id=c.usuario_id where c.trabajador_id=$1 order by c.id desc limit 10`, [id])).rows;
   const aCargo = (await q(`select t.id, t.nombres, r.cargo from relacion_laboral r join trabajador t on t.id=r.trabajador_id where r.supervisor_id=$1 and r.estado='activo' order by t.nombres`, [id])).rows;
   const defs = await FI.campos('empleado'), act = rels.find(r => r.estado === 'activo');
-  return { t, rels, consultas, aCargo, defs, faltan: act ? FI.faltantes(t, act, defs) : [], mostrar: FI.mostrar };
+  const foto=(await q('select u.nombre autor,f.fecha from foto_empleado f join usuario u on u.id=f.autor where f.trabajador_id=$1',[id])).rows[0];
+  const tiempos=require('./antiguedad').resumen(rels,t.fecha_nacimiento,await ES.hoy());
+  const docs=await expediente.datosFicha(u,id);
+  return { t, foto,tiempos,documentos:docs.documentos,postulaciones:docs.postulaciones, rels, consultas, aCargo, defs, faltan: act ? FI.faltantes(t, act, defs) : [], mostrar: FI.mostrar };
 }
 // Egreso: la persona deja la plaza (queda libre para un reemplazo). La fecha es la real y no puede ser futura.
 async function egresar(u, relId, b) {
@@ -441,5 +473,5 @@ async function reubicar(u, relId, b) {
     return { trabajador_id: rl.trabajador_id, nueva, cerrada: p.cierra, intercambio: otro ? otro.nombres : null };
   });
 }
-module.exports = { cedulaNorm, porIngresarC, deCandidatura, confirmarIngreso, noIngreso, CERRADOS, listar, ficha, egresar, TIPOS_EGRESO, ESTADOS_REL,
+module.exports = { cedulaNorm, confirmarTraslado, porIngresarC, deCandidatura, confirmarIngreso, noIngreso, CERRADOS, listar, ficha, egresar, TIPOS_EGRESO, ESTADOS_REL,
   TIPOS_REUBICACION, opcionesReubicar, revisarReubicacion, reubicar, anularEgreso, opcionesAlta, altaManual, conciliacion, parecido };

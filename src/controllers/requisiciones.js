@@ -17,7 +17,7 @@ r.get('/requisiciones/:id', w(async (req, res) => {
   const [a, com, adj, linea, aps] = await Promise.all([S.acciones(req.user, x), C.comentarios(req.user, x.id), C.adjuntos(x.id), C.lineaTiempo(req.user, x), S.aprobaciones(x.id)]);
   const gh = P.esGH(req.user), empresas = gh ? (await q('select id, siglas, coalesce(razon_social,nombre) nombre from empresa where activa order by 3')).rows : [];
   const confirmar = gh && aps.some(p => p.paso === 'presidencia' || (p.estructura || {}).regla === 'empresa');
-  modal(req, res, 'req_detalle', { title: x.codigo, x, a, com, adj, linea, aps, gh, empresas, confirmar });
+  modal(req, res, req.query.accion==='decidir'&&a.decidir?'req_decision':'req_detalle', { sola:true, title: x.codigo, x, a, com, adj, linea, aps, gh, empresas, confirmar });
 }));
 // GH cambia la empresa de la requisición (y de su plaza)
 r.post('/requisiciones/:id/empresa', w(async (req, res) => {

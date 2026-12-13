@@ -1,0 +1,5 @@
+<div class="mh"><h2>Cerrar candidatura · <%= ca.nombre %></h2><button class="btn" type="button" data-close>Cancelar</button></div>
+<% if(activa){ %><form method="post" action="/candidaturas/<%= ca.id %>/rechazar" data-confirm="¿Cerrar esta candidatura con la clasificación indicada?" data-ok="Continuar" data-peligro>
+<input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="req" value="<%= ca.requisicion_id %>">
+<%- include('partials/cierre_elegible',{motivos:motivosCierre,p:'cierre-tarjeta'}) %><button class="btn d">Cerrar candidatura</button></form>
+<% } else { %><p>Esta candidatura está cerrada.</p><% } %>

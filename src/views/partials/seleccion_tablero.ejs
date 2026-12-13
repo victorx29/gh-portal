@@ -6,9 +6,15 @@
 <% if (av.length) { %><p class="flash<%= resumen.fallas ? ' err' : '' %>" role="status"><span><%= av.join(' · ') %>.<% if (resumen.sinLectura && !lectura) { %> La lectura automática no está configurada.<% } %></span></p><% } %>
 <div class="board"><% pl.etapas.forEach(c => { const L = cands.filter(x => x.etapa === c.clave); %>
 <section class="col k-<%= c.clase === 'cierre' ? 'cancelado' : c.clase === 'exito' ? 'ingreso' : 'seleccion' %>"><div class="ch"><%= c.nombre %><span><%= L.length %></span></div>
-<% L.forEach(x => { %><a class="card" href="/candidaturas/<%= x.id %>" data-modal data-card="<%= x.id %>"><p class="cod"><%= x.codigo %></p><h4><%= x.nombre %></h4><p><%= x.email || 'Sin correo' %></p>
+<% L.forEach(x => { %><article class="card"><a class="abrir-ficha" href="/candidaturas/<%= x.id %>" data-modal data-card="<%= x.id %>"><p class="cod"><%= x.codigo %></p><h4><%= x.nombre %></h4><p><%= x.email || 'Sin correo' %></p>
 <p><% if (x.lectura === 'pendiente' && !x.lectura_vencida) { %><span class="chip"><span class="o-mini" aria-hidden="true"></span>Leyendo CV…</span><% } else if (x.lectura === 'error' || x.lectura_vencida) { %><span class="chip r" title="<%= x.lectura_error || 'n8n no respondió' %>"><%- ic('alerta') %>La lectura falló</span><% } %>
 <% if (x.nombre_provisional) { %><span class="chip w" title="Es el nombre del archivo: corrígelo en «Editar datos»">Nombre provisional</span><% } %>
 <% if (x.alertas > 0) { %><span class="chip w"><%- ic('alerta') %><%= x.alertas %> alerta<%= x.alertas > 1 ? 's' : '' %></span><% } %>
-<% if (x.ia && x.ia.estado === 'listo') { %><span class="chip" title="Puntaje orientativo de la IA frente al perfil; decide Gestión Humana">IA <%= Number(x.ia.puntaje).toFixed(0) %>/100</span><% } else if (enCurso(x)) { %><span class="chip w"><span class="o-mini" aria-hidden="true"></span>IA en curso</span><% } %></p></a><% }) %>
+<% if (x.ia && x.ia.estado === 'listo') { %><span class="chip" title="Puntaje orientativo de la IA frente al perfil; decide Gestión Humana">IA <%= Number(x.ia.puntaje).toFixed(0) %>/100</span><% } else if (enCurso(x)) { %><span class="chip w"><span class="o-mini" aria-hidden="true"></span>IA en curso</span><% } %></p></a><div class="atajos">
+<% const ruta='/candidaturas/'+x.id, siguiente=pl.flujo[pl.flujo.findIndex(e=>e.clave===x.etapa)+1]; %>
+<a class="btn" href="<%= ruta %>" data-modal>Ficha</a>
+<% if(req.estado==='seleccion' && ['inicio','normal'].includes(c.clase)){ %>
+<% if(['psicotecnico','entrevista_tecnica'].includes(x.etapa)){ %><a class="btn" href="<%= ruta %>/evaluaciones/<%= x.etapa %>" data-modal>Evaluar</a><% } %>
+<% if(siguiente){ %><form method="post" action="<%= ruta %>/avanzar" data-confirm="¿Pasar a <%= x.nombre %> a <%= siguiente.nombre %>?" data-ok="Continuar"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="req" value="<%= req.id %>"><input type="hidden" name="desde" value="<%= x.etapa %>"><button class="btn p">→ Avanzar</button></form><% } %>
+<a class="btn d" href="<%= ruta %>?accion=cerrar" data-modal>× Cerrar</a><% } %></div></article><% }) %>
 <% if (!L.length) { %><div class="empty">Sin candidatos</div><% } %></section><% }) %></div>

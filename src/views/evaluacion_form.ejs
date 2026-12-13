@@ -1,9 +1,15 @@
 <div class="mh"><div><h2><%= title %></h2><p class="sub"><%= a.postulacion %> · <%= a.cargo %></p></div><button type="button" class="btn" data-close>Cerrar</button></div>
 <% const base='/candidaturas/'+a.id+'/evaluaciones/'+etapa, editable=a.editable&&(!v||v.id===h[0]?.id), x=v?.respuestas||{}; %>
-<section class="caja"><div class="caja-h"><h3><%= a.nombre %></h3><a href="<%= base %>/formato.pdf<%= v?'?v='+v.id:'' %>" class="btn" data-sin-carga>Descargar formato PDF</a></div>
+<section class="caja"><div class="caja-h"><h3><%= a.nombre %></h3><a href="<%= base %>/<%= etapa==='entrevista_tecnica'?'descargar':'formato.pdf' %><%= v?'?v='+v.id:'' %>" class="btn" <%= etapa==='entrevista_tecnica'?'data-modal2':'data-sin-carga' %>>Descargar formato PDF</a></div>
 <div class="caja-b"><p class="sub"><%= tipo.codigo %> · Plantilla v<%= plantilla.version %> · <%= a.requisicion %></p>
+<p><%= a.cargo %> · <%= a.profesion || a.formacion?.titulo || 'Profesión por completar' %></p>
+<% if(a.formacion?.grado || a.formacion?.anios || a.experiencia){ %><p><%= [a.formacion?.grado,a.formacion?.anios && a.formacion.anios+' años de experiencia',a.experiencia].filter(Boolean).join(' · ') %></p><% } %>
 <% if(v){ %><p class="sub">Registró <%= v.autor %> · <%= new Date(v.creado_en).toLocaleString('es-VE',{timeZone:'America/Caracas'}) %></p><% } %>
 <% if(preguntas.length){ %><details><summary>Preguntas sugeridas por IA</summary><p class="sub">Revisa cuáles corresponden al cargo antes de incluirlas.</p><ul><% preguntas.forEach(q=>{ %><li><%= q %></li><% }) %></ul></details><% } %>
+<% if(sugeridas.length){ %><details><summary>Preguntas incorporadas al expediente</summary><% sugeridas.forEach(d=>{ %><p><%= d.autor %> · <%= new Date(d.creado_en).toLocaleDateString('es-VE') %></p><ul><% d.preguntas.forEach(p=>{ %><li><%= p %></li><% }) %></ul><% }) %></details><% } %>
+<% if(psicotecnica){ %><a class="btn" href="<%= base %>/archivos/<%= psicotecnica.id %>" data-sin-carga>Descargar plantilla psicotécnica GH</a><% } %>
+<% adjuntos.forEach(f=>{ %><p><a href="<%= base %>/archivos/<%= f.id %>" data-sin-carga><%= f.nombre %></a></p><% }) %>
+<% if(editable){ %><form method="post" action="<%= base %>/escaneado?_csrf=<%= csrf %>" enctype="multipart/form-data"><label>Evaluación escaneada en PDF<input name="archivo" type="file" accept="application/pdf" required></label><button class="btn">Adjuntar evaluación</button></form><% } %>
 <form method="post" action="<%= base %>" data-sin-volver><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="anterior" value="<%= v?.id || '' %>"><input type="hidden" name="version" value="<%= plantilla.version %>">
 <fieldset <%= editable?'':'disabled' %>><legend>Evaluación</legend>
 <div class="g2"><div><label for="eva-fecha">Fecha</label><input id="eva-fecha" type="date" name="fecha" value="<%= x.fecha || '' %>"></div>

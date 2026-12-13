@@ -27,14 +27,14 @@ async function detalleEvento(c, id) {
     c.query('select ap.paso, ap.decision, ap.comentario, ap.fecha, u.nombre autor, u.email from aprobacion ap join usuario u on u.id=ap.decidido_por where ap.requisicion_id=$1 order by ap.id', [id]).then(q => q.rows)]);
   return { codigo: r.codigo, estado: r.estado, tipo: r.tipo, cargo: r.cargo, perfil: { codigo: PF.codigoV(pv.codigo, pv.version), nivel: pv.nivel, contenido: pv.contenido },
     plaza: r.plaza_codigo || null, empresa: r.empresa, empresa_datos: emp, unidad: r.unidad, unidad_codigo: r.unidad_codigo, cadena: cad.map(u => u.nombre), aprobadora: r.aprob_nombre,
-    sustituye_a: r.sustituye_a, plazas: r.plazas, contratacion: r.contratacion, desde: r.vigencia_desde, hasta: r.vigencia_hasta, justificacion: r.justificacion,
+    sustituye_a: r.sustituye_a, modalidad:r.modalidad, plazas: r.plazas, contratacion: r.contratacion, desde: r.vigencia_desde, hasta: r.vigencia_hasta, justificacion: r.justificacion,
     profesion: r.profesion, grado: r.grado, experiencia: r.experiencia, fecha_requerida: r.fecha_requerida, solicitante: r.solicitante, solicitante_email: r.solicitante_email,
     correo_corporativo: r.correo_corporativo, equipos: x.equipos.map(e => ({ nombre: e.nombre, con_linea: e.requiere_linea })), equipos_otros: r.equipos_otros,
     accesos: x.accesos.map(a => ({ nombre: a.nombre, nivel: a.nivel })), aprobaciones: aps, url: urlReq(id) };
 }
 async function cambiar(c, u, r, est, accion, extra) {
   await c.query('update requisicion set estado=$2, actualizada_en=now() where id=$1', [r.id, est]);
-  if (est === 'aprobado') { const z = await PT.alAprobar(c, u, r); if (z) { r.plaza_id = z.id; extra = { ...(extra || {}), plaza: z.codigo }; } }
+  if (est === 'aprobado' && r.modalidad==='nomina') { const z = await PT.alAprobar(c, u, r); if (z) { r.plaza_id = z.id; extra = { ...(extra || {}), plaza: z.codigo }; } }
   await hist(c, u, r.id, accion, { de: r.estado, a: est, ...(extra || {}) });
   const pl = await PL.resolver(r.empresa_id, 'requisicion', c), base = { requisicion_id: r.id, codigo: r.codigo, estado: est, empresa_id: r.empresa_id, solicitante_id: r.solicitante_id };
   if (est === 'pend_director') { const ap = await ES.aprobacion(c, r); base.aprobadora = ap.unidad && ap.unidad.nombre; base.aprobadores = ap.aprobadores.map(a => ({ nombre: a.nombre, email: a.email })); }
@@ -85,7 +85,7 @@ async function acciones(u, r) {
   const gh = P.esGH(u), pl = await PL.resolver(r.empresa_id, 'requisicion'), propio = r.estado === 'borrador' && r.solicitante_id == u.id;
   const i = pl.flujo.findIndex(e => e.clave === r.estado), et = i >= 0 ? pl.flujo[i] : null, nxt = i >= 0 ? pl.flujo[i + 1] : null;
   const mover = gh && !!nxt && nxt.clase !== 'exito';
-  const a = { enviar: propio, editar: propio, decidir: puedeDecidir(u, r), mover, siguiente: nxt && nxt.nombre, cancelar: gh && !!et && et.clase !== 'exito', seleccion: gh && r.estado === 'seleccion',
+  const a = { nombreEtapa:et?.nombre, enviar: propio, editar: propio, decidir: puedeDecidir(u, r), mover, siguiente: nxt && nxt.nombre, cancelar: gh && !!et && et.clase !== 'exito', seleccion: gh && r.estado === 'seleccion',
     anular: r.estado === 'borrador' && (propio || gh), eliminar: propio && await sinHistorial(r.id), bloqueos: [], etapa: null, registro: null };
   if (gh && et) {
     a.etapa = et;
@@ -104,12 +104,25 @@ async function guardar(u, id, b) {
   if (!op) throw E(403, 'Esa unidad no está en tu alcance, o no atiende a ninguna empresa (GH lo configura en Estructura › Empresas que atiende)');
   if (!op.empresas.includes(emp)) throw E(400, 'Esa unidad no pertenece ni presta servicio a la empresa elegida');
   // Una plaza por requisición. Reemplazo: una plaza existente de la unidad (su perfil sale del puesto). Cargo nuevo: perfil elegido; la plaza se crea al aprobarse.
-  const tipo = b.tipo === 'nuevo' ? 'nuevo' : 'reemplazo', temp = b.contratacion === 'Temporal', t = s => (s || '').trim() || null;
+  const formativa = ['becario','pasante','aprendiz'].includes(b.tipo);
+  const modalidad = formativa ? b.tipo : 'nomina';
+  const cupos = formativa ? Number(b.cupos) : 1;
+  if (!Number.isInteger(cupos) || cupos<1 || cupos>999 || (formativa && !String(b.justificacion||'').trim())) throw E(400,'Indica una justificación y de 1 a 999 cupos.');
+  const requisitos = ['indispensable','deseable'].flatMap(tipo=>String(b[tipo]||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(texto=>({tipo,texto})));
+  if(requisitos.length>40 || requisitos.some(x=>x.texto.length>600)) throw E(400,'Admite hasta 40 requisitos y 600 caracteres por línea.');
+  const vistos=new Set();
+  for(const r of requisitos) {
+    const clave=r.texto.toLowerCase().replace(/\s+/g,' ');
+    if(vistos.has(clave)) throw E(400,'Hay un requisito repetido. Deja cada punto en una sola línea y prioridad.');
+    vistos.add(clave);
+    r.revisar=clave.split(' ').length<3 || /^(proactivo|responsable|buena presencia|buena actitud|experiencia previa|trabajo en equipo)$/i.test(clave);
+  }
+  const tipo = formativa || b.tipo === 'nuevo' ? 'nuevo' : 'reemplazo', temp = b.contratacion === 'Temporal', t = s => (s || '').trim() || null;
   const plazaId = tipo === 'reemplazo' ? +b.plaza_id || null : null;
   if (tipo === 'reemplazo' && !plazaId) throw E(400, 'Elige la plaza que se va a reemplazar');
   const pv = { id: tipo === 'nuevo' ? await PF.validarParaRequisicion(+b.perfil_id, emp, uid) : null };
   if (temp && (!b.vigencia_desde || !b.vigencia_hasta || b.vigencia_hasta < b.vigencia_desde)) throw E(400, 'En contratación temporal indica fechas válidas: «hasta» no puede ser anterior a «desde»');
-  const v = [emp, uid, pv.id, tipo, temp ? 'Temporal' : 'Permanente', 1, t(b.justificacion), b.fecha_requerida || null,
+  const v = [emp, uid, pv.id, tipo, temp ? 'Temporal' : 'Permanente', cupos, t(b.justificacion), b.fecha_requerida || null,
     tipo === 'reemplazo' ? t(b.sustituye_a) : null, t(b.profesion), b.grado_id || null, t(b.experiencia), temp ? b.vigencia_desde : null, temp ? b.vigencia_hasta : null, b.correo_corporativo === 'on', t(b.equipos_otros)];
   return tx(async c => {
     if (plazaId) { v[2] = (await PT.validarPlazaC(c, plazaId, uid, emp, id)).perfilVersionId; }
@@ -123,6 +136,7 @@ async function guardar(u, id, b) {
       await c.query(`update requisicion set empresa_id=$2,unidad_id=$3,perfil_version_id=$4,tipo=$5,contratacion=$6,plazas=$7,justificacion=$8,fecha_requerida=$9,sustituye_a=$10,profesion=$11,grado_id=$12,experiencia=$13,
         vigencia_desde=$14,vigencia_hasta=$15,correo_corporativo=$16,equipos_otros=$17,plaza_id=$18,actualizada_en=now() where id=$1`, [id, ...v]);
     }
+    await c.query('update requisicion set modalidad=$2,requisitos=$3 where id=$1',[rid,modalidad,JSON.stringify(requisitos)]);
     await c.query('delete from requisicion_equipo where requisicion_id=$1', [rid]); await c.query('delete from requisicion_acceso where requisicion_id=$1', [rid]);
     for (const e of [].concat(b.eq || [])) await c.query('insert into requisicion_equipo(requisicion_id,equipo_id,requiere_linea) values($1,$2,$3) on conflict do nothing', [rid, +e, b['linea_' + e] === 'on']);
     for (const a of [].concat(b.ac || [])) await c.query('insert into requisicion_acceso(requisicion_id,acceso_id,nivel) values($1,$2,$3) on conflict do nothing', [rid, +a, t(b['nivel_' + a])]);
@@ -160,7 +174,7 @@ async function enviar(u, id) {
     if (ap.aprobadores.some(a => a.id === u.id)) {   // quien aprueba esa unidad y solicita, se aprueba automáticamente
       await c.query('insert into aprobacion(requisicion_id,paso,decision,decidido_por,comentario,estructura) values($1,$2,$3,$4,$5,$6)',
         [id, 'director', 'automatica', u.id, 'El solicitante es quien aprueba esa unidad', await ES.foto(c, r, ap)]);
-      est = r.tipo === 'nuevo' ? 'pend_presidencia' : 'aprobado';
+      est = r.tipo === 'nuevo' && r.modalidad==='nomina' ? 'pend_presidencia' : 'aprobado';
     }
     await cambiar(c, u, r, est, 'enviar', { aprobadora: ap.unidad ? ap.unidad.nombre : null, regla: ap.regla });
     if (est === 'pend_director' && !ap.aprobadores.length)   // queda retenida hasta que GH complete la estructura; no se reasigna sola
@@ -185,7 +199,7 @@ async function decidir(u, id, d, com) {
       ft = await ES.foto(c, r, { regla: 'presidencia', unidad: null });
     }
     await c.query('insert into aprobacion(requisicion_id,paso,decision,decidido_por,comentario,estructura) values($1,$2,$3,$4,$5,$6)', [id, paso, d, u.id, (com || '').trim() || null, ft]);
-    const est = d === 'devuelta' ? 'borrador' : d === 'rechazada' ? 'rechazada' : (paso === 'director' && r.tipo === 'nuevo' ? 'pend_presidencia' : 'aprobado');
+    const est = d === 'devuelta' ? 'borrador' : d === 'rechazada' ? 'rechazada' : (paso === 'director' && r.tipo === 'nuevo' && r.modalidad==='nomina' ? 'pend_presidencia' : 'aprobado');
     await cambiar(c, u, r, est, paso + '.' + d, { comentario: (com || '').trim() || undefined });
   });
 }

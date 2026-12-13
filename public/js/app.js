@@ -170,7 +170,9 @@
       const u = new URL(e.target.action); u.search = new URLSearchParams(new FormData(e.target)).toString();
       abrir(u.pathname + u.search, e.target.closest('dialog')); return;
     }
-    const f = e.target; marcarVolver(f);
+    const f = e.target;
+    if(f.hasAttribute('data-sin-carga')) return;
+    marcarVolver(f);
     if ((f.getAttribute('method') || '').toLowerCase() !== 'post') { if (!f.target) { clearTimeout(veloT); veloT = setTimeout(() => cargando(true, 'Cargando…'), 300); } return; }   // filtros (GET)
     setTimeout(() => f.querySelectorAll('button, input[type=submit]').forEach(b => { b.disabled = true; }), 0);   // después: el botón pulsado aún viaja con el formulario
     clearTimeout(veloT); veloT = setTimeout(() => cargando(true, f.dataset.carga), 250);   // data-carga: texto propio («Subiendo los CV…»)
@@ -227,3 +229,43 @@
   else if (md && dlg && /^\/[a-z]/.test(md) && !md.startsWith('//')) abrir(md, dlg).then(alModal);
   if ((ab || md) && history.replaceState) { qs.delete('abrir'); qs.delete('modal'); history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '')); }
 })();
+
+document.addEventListener('change', async event=>{
+  const input=event.target;
+  if(!input.matches('form[data-foto] input[type=file]')) return;
+  const form=input.form, preview=form.querySelector('[data-recorte]'), canvas=form.querySelector('canvas');
+  const guardar=form.querySelector('button'), file=input.files[0];
+  guardar.disabled=true;
+  preview.hidden=true;
+  input.setCustomValidity('');
+  if(!file)return;
+  try {
+    if(file.size>5242880 || !['image/jpeg','image/png'].includes(file.type)) throw Error();
+    const img=await createImageBitmap(file);
+    if(input.files[0]!==file){ img.close();return; }
+    const pintar=()=>{
+      const size=Math.min(img.width,img.height)/Number(form.querySelector('[data-zoom]').value);
+      const left=(img.width-size)*Number(form.querySelector('[data-x]').value)/100;
+      const top=(img.height-size)*Number(form.querySelector('[data-y]').value)/100;
+      const ctx=canvas.getContext('2d');
+      ctx.fillStyle='#fff';
+      ctx.fillRect(0,0,480,480);
+      ctx.drawImage(img,left,top,size,size,0,0,480,480);
+    };
+    preview.oninput=pintar;
+    pintar();
+    preview.hidden=false;
+    guardar.disabled=false;
+    if(!form.dataset.iniciado){
+      form.dataset.iniciado='1';
+      form.addEventListener('formdata',e=>{
+        const raw=atob(canvas.toDataURL('image/jpeg',.92).split(',')[1]);
+        const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+        e.formData.set('foto',new Blob([bytes],{type:'image/jpeg'}),'foto.jpg');
+      });
+    }
+  } catch {
+    input.setCustomValidity('Selecciona una foto JPG o PNG válida de hasta 5 MB');
+    input.reportValidity();
+  }
+});

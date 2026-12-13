@@ -1,11 +1,11 @@
 <div class="mh"><div><h2>Agregar desde Elegibles</h2><p class="sub"><%= requisicion.codigo %></p></div><button data-close type="button" class="btn">Cerrar</button></div>
 <% const ruta = '/requisiciones/' + requisicion.id + '/elegibles', pag = n => ruta+'?'+new URLSearchParams({q:f.q,referido:f.referido,pagina:n}); %>
 <form class="filtros" method="get" action="<%= ruta %>" data-recargar-modal>
-<div><label for="els-q">Nombre, apellido o profesión</label><input id="els-q" name="q" value="<%= f.q %>" type="search"></div>
+<div><label for="els-q">Nombre, profesión, grado o título</label><input id="els-q" name="q" value="<%= f.q %>" type="search"></div>
 <div><label for="els-r">Referido por</label><input id="els-r" name="referido" value="<%= f.referido %>"></div><div class="end"><button class="btn">Filtrar</button></div></form>
 <form method="post" action="<%= ruta %>" data-sin-volver>
 <input name="_csrf" type="hidden" value="<%= csrf %>">
-<% if (!fs.length) { %><p class="empty">No hay personas disponibles con esos filtros.</p><% } else { %><div class="tw"><table><thead><tr><th>Agregar</th><th>Persona</th><th>Profesión</th><th>Referido por</th></tr></thead><tbody>
-<% fs.forEach(e=>{ %><tr><td><input type="checkbox" name="persona" value="<%= e.candidato_id %>" aria-label="Agregar a <%= e.nombre %>"></td><td><%= e.nombre %></td><td><%= e.profesion || '—' %></td><td><%= e.referido_por || '—' %></td></tr><% }) %>
+<% if (!fs.length) { %><p class="empty">No hay personas disponibles con esos filtros.</p><% } else { %><div class="tw"><table><thead><tr><th>Agregar</th><th>Persona</th><th>Formación y experiencia</th><th>Referido por</th></tr></thead><tbody>
+<% fs.forEach(e=>{ %><tr><td><input type="checkbox" name="persona" value="<%= e.candidato_id %>" aria-label="Agregar a <%= e.nombre %>"></td><td><%= e.nombre %></td><td><%= [e.profesion,e.formacion?.grado,e.formacion?.titulo,e.formacion?.anios&&e.formacion.anios+' años'].filter(Boolean).join(' · ') || '—' %></td><td><%= e.referido_por || '—' %></td></tr><% }) %>
 </tbody></table></div><p class="act"><button class="btn p">Agregar seleccionados</button></p><% } %></form>
 <div class="act"><% if(f.pagina>1){ %><a class="btn" data-modal href="<%= pag(f.pagina-1) %>">Anterior</a><% } %><% if(fs.length===100){ %><a class="btn" data-modal href="<%= pag(f.pagina+1) %>">Siguiente</a><% } %></div>

@@ -6,7 +6,7 @@
 
 <section class="caja" aria-labelledby="t-crit"><div class="caja-h"><h2 id="t-crit">Criterios</h2><a class="btn s" href="/config/ia/criterios/nuevo" data-modal>+ Criterio</a></div>
 <form method="post" action="/config/ia" data-suma><input type="hidden" name="_csrf" value="<%= csrf %>">
-<div class="tw"><table class="mid"><tr><th>Criterio</th><th>Requisito</th><th>Qué buscamos</th><th>Peso (%)</th><th>Activo</th><th><span class="sr">Acciones</span></th></tr>
+<label>Peso de la requisición (%)<input type="number" name="peso_requisicion" min="0" max="100" value="<%= pesoRequisicion %>" required></label><p class="sub">El porcentaje restante corresponde al perfil. Cuando solo existe una fuente, recibe el 100 %.</p><div class="tw"><table class="mid"><tr><th>Criterio</th><th>Requisito</th><th>Qué buscamos</th><th>Peso (%)</th><th>Activo</th><th><span class="sr">Acciones</span></th></tr>
 <% rs.forEach(x => { %><tr<%= x.activo ? '' : ' class="off"' %>><td><b><%= x.nombre %></b></td><td><%= x.campo ? 'Del perfil: ' + (CAMPOS[x.campo] || x.campo) : 'La descripción' %></td>
 <td><%= x.descripcion || '—' %></td>
 <td><label class="sr" for="p-<%= x.clave %>">Peso de <%= x.nombre %></label><input id="p-<%= x.clave %>" name="peso_<%= x.clave %>" type="number" min="0" max="100" step="1" value="<%= x.peso %>" style="max-width:90px" data-peso="<%= x.clave %>"></td>

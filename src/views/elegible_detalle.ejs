@@ -2,7 +2,7 @@
 <div class="top"><div><p class="crumb"><a href="/elegibles">Elegibles</a></p><h1><%= e.nombre %></h1><span class="chip"><%= estados[e.estado] %></span></div>
 <div class="row"><a class="btn" href="/elegibles/<%= e.candidato_id %>/editar" data-modal>Editar ficha</a><a class="btn p" href="/elegibles/<%= e.candidato_id %>/actualizar-cv" data-modal>Actualizar CV</a></div></div>
 <section class="caja"><div class="caja-h"><h2>Ficha</h2></div><div class="caja-b">
-<table class="kv"><% [['Correo',e.email],['Teléfono',e.telefono],['Profesión',e.profesion],['Experiencia',e.experiencia],['Referido por',e.referido_por]].forEach(([k,v])=>{ %><tr><th><%= k %></th><td><%= v || '—' %></td></tr><% }) %></table>
+<table class="kv"><% [['Correo',e.email],['Teléfono',e.telefono],['Grado',e.formacion?.grado],['Título',e.formacion?.titulo],['Años de experiencia',e.formacion?.anios],['Profesión',e.profesion],['Experiencia',e.experiencia],['Referido por',e.referido_por]].forEach(([k,v])=>{ %><tr><th><%= k %></th><td><%= v || '—' %></td></tr><% }) %></table>
 <% if(cvs.length){ %><h3>CV en la base</h3><ul><% cvs.forEach(v=>{ %><li><a href="/elegibles/lotes/<%= v.lote_id %>/<%= v.id %>/archivo" data-sin-carga><%= v.nombre_archivo %></a></li><% }) %></ul><% } %></div></section>
 <section class="caja"><div class="caja-h"><h2>Postulaciones</h2></div><div class="caja-b">
 <% if(!postulaciones.length){ %><p class="empty">Todavía no participa en un proceso.</p><% } %>

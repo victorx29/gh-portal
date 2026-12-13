@@ -4,6 +4,23 @@ const r = require('express').Router(), EM = require('../services/empleados'), IE
   ES = require('../services/estructura'), P = require('../services/perm'), { q } = require('../db'),
   { w, E, flash, modal, hacer, subidaXlsx, VISTA_PREVIA_MS, nombreArchivo } = require('../util');
 const gh = (req, res, next) => P.esGH(req.user) ? next() : next(E(403, 'Solo Gestión Humana'));
+const FOTO='/empleados/:id(\\d+)/foto';
+const subirFoto=require('multer-expediente')({limits:{fileSize:5*1024*1024,files:1,fields:4}}).single('foto');
+r.get(FOTO,gh,w(async(req,res)=>{
+  const f=(await q('select imagen from foto_empleado where trabajador_id=$1',[req.params.id])).rows[0];
+  if(!f) throw E(404,'Foto no disponible');
+  const img=Buffer.from(f.imagen);
+  res.set('Cache-Control','private, no-store').type(img[0]===137?'png':'jpeg').send(img);
+}));
+r.get(FOTO+'/editar',gh,w(async(req,res)=>modal(req,res,'foto_form',{title:'Foto del empleado',id:req.params.id,nav:'empleados'})));
+r.post(FOTO,gh,(req,res,next)=>subirFoto(req,res,e=>e?next(E(400,'La foto debe pesar como máximo 5 MB')):next()),w(async(req,res)=>{
+  const info=await require('../services/expediente_archivos').validarArchivo(req.file,5);
+  if (!['image/jpeg','image/png'].includes(info.mime)) throw E(400,'Selecciona una foto JPG o PNG');
+  await q('insert into foto_empleado(trabajador_id,imagen,autor) values($1,$2,$3) on conflict(trabajador_id) do update set imagen=excluded.imagen,autor=excluded.autor,fecha=now()',[req.params.id,req.file.buffer,req.user.id]);
+  const origen=String(req.body._volver||'');
+  const destino='/empleados/'+req.params.id;
+  res.redirect(origen.startsWith(destino+'?')?origen:destino);
+}));
 const empresasActivas = async () => (await q('select id, siglas, coalesce(razon_social, nombre) nombre from empresa where activa order by 3')).rows;
 
 r.get('/empleados', gh, w(async (req, res) => {
@@ -11,7 +28,7 @@ r.get('/empleados', gh, w(async (req, res) => {
   res.render('empleados', { title: 'Empleados', nav: 'empleados', f, es: (await EM.listar(req.user, f)).filter(x => !f.incompleta || x.incompleta), empresas: await empresasActivas(),
     porReg: (await q("select count(*)::int n from plaza where por_regularizar and (hasta is null or hasta > current_date)")).rows[0].n });
 }));
-r.get('/empleados/:id(\\d+)', gh, w(async (req, res) => modal(req, res, 'empleado_ficha', { title: 'Empleado', nav: 'empleados', d: await EM.ficha(req.user, +req.params.id),
+r.get('/empleados/:id(\\d+)', gh, w(async (req, res) => modal(req, res, 'empleado_ficha', { title: 'Empleado', nav: 'empleados',volver:'/empleados?'+new URLSearchParams(['q','empresa','estado','incompleta'].filter(k=>req.query[k]).map(k=>[k,String(req.query[k])])).toString(),enModal:!!req.get('X-Modal'), d: await EM.ficha(req.user, +req.params.id),
   TIPOS: EM.TIPOS_EGRESO, ESTADOS: EM.ESTADOS_REL })));
 r.post('/empleados/relacion/:id(\\d+)/egreso', gh, w(async (req, res) => {
   const t = (await q('select trabajador_id from relacion_laboral where id=$1', [+req.params.id])).rows[0];
@@ -159,7 +176,18 @@ r.get('/organigrama', w(async (req, res) => {
   const fecha = ES.fechaValida(req.query.fecha) ? req.query.fecha : '';
   const conAlcance = global || empresasRol.length || propias.length;
   const dg = conAlcance && (raiz || !permitidas) ? await PL.diagramaPuestos({ fecha, raiz: raiz || '', personas: true, mods: ['nomina'], tipos: [], empresas: empresasRol }) : null;
-  res.render('organigrama', { title: 'Organigrama', nav: 'organigrama', dg, opciones, f: { raiz, fecha }, sinAlcance: !conAlcance });
+  const mostrar=req.query.formativos==='1';
+  let formativos=[];
+  if(mostrar && conAlcance && (!permitidas||raiz)) {
+    const rama=raiz?[...ES.descendientes(g.by,raiz)]:null;
+    formativos=(await q(`select t.nombres,r.cargo,r.formativa,u.nombre unidad
+      from relacion_laboral r join trabajador t on t.id=r.trabajador_id join unidad u on u.id=r.unidad_id
+      where r.formativa is not null and r.estado in ('activo','egresado','movido')
+        and r.fecha_ingreso<=coalesce($1::date,current_date) and (r.fecha_egreso is null or r.fecha_egreso>=coalesce($1::date,current_date))
+        and ($2::int[] is null or r.unidad_id=any($2)) and ($3::int[] is null or r.empresa_id=any($3))
+      order by u.nombre,t.nombres`,[fecha||null,rama,empresasRol.length?empresasRol:null])).rows;
+  }
+  res.render('organigrama', { mostrar,formativos, title: 'Organigrama', nav: 'organigrama', dg, opciones, f: { raiz, fecha }, sinAlcance: !conAlcance });
 }));
 
 module.exports = r;

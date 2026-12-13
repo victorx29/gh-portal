@@ -14,9 +14,9 @@ r.post('/requisiciones/:id/candidatos', w(async (req, res) => {
   try { await S.crearCandidato(req.user, +req.params.id, req.body); flash(req, 'ok', 'Candidato agregado'); } catch (e) { if (!e.status || e.status >= 500) throw e; flash(req, 'err', e.message); }
   res.redirect('/requisiciones/' + req.params.id + '/seleccion');
 }));
-r.get('/candidaturas/:id', w(async (req, res) => modal(req, res, 'cand_detalle', { title: 'Candidato', ...await S.detalle(req.user, +req.params.id) })));
+r.get('/candidaturas/:id', w(async (req, res) => modal(req, res, req.query.accion==='cerrar'?'cand_cierre':'cand_detalle', { title: 'Candidato', ...await S.detalle(req.user, +req.params.id) })));
 r.post('/candidaturas/:id/registro', hacer((u, id, b) => S.registrar(u, id, b), 'Registro guardado'));
-r.post('/candidaturas/:id/avanzar', hacer((u, id) => S.avanzar(u, id), 'Candidato avanzó de etapa'));
+r.post('/candidaturas/:id/avanzar', hacer((u, id,b) => S.avanzar(u, id,b.desde), 'Candidato avanzó de etapa'));
 r.post('/candidaturas/:id(\\d+)/campos', hacer((u, id, b) => S.guardarCampos(u, id, b), 'Datos del candidato guardados'));
 r.post('/candidaturas/:id/rechazar', hacer((u, id, b) => S.rechazar(u, id, b), 'Candidatura cerrada'));
 r.post('/candidaturas/:id/clasificar', hacer((u, id, b) => S.rechazar(u, id, b, true), 'Cierre histórico clasificado'));
@@ -96,7 +96,7 @@ r.post('/candidaturas/:id(\\d+)/reintentar', hacer((u, id) => IA.reintentar(u, i
 // ---- Configuración › Análisis de CV con IA: criterios (pesos que suman 100) e instrucciones de la IA con versiones (0.9.5) ----
 const PR = require('../services/ia_prompt'), soloGHc = (req, res, next) => P.esGH(req.user) ? next() : next(E(403, 'Solo Gestión Humana'));
 const hacerU = require('../util').hacer, aConfig = (fn, ok) => hacerU(async req => { await fn(req); }, ok, '/config/ia');   // siempre vuelve a la configuración
-r.get('/config/ia', soloGHc, w(async (req, res) => res.render('config_ia', { title: 'Análisis de CV con IA', nav: 'config', sub: 'ia', rs: await IA.rubricaConfig(), CAMPOS: IA.CAMPOS,
+r.get('/config/ia', soloGHc, w(async (req, res) => res.render('config_ia', { title: 'Análisis de CV con IA', nav: 'config', sub: 'ia', pesoRequisicion:await IA.pesoRequisicion(),rs: await IA.rubricaConfig(), CAMPOS: IA.CAMPOS,
   TIPOS: PR.TIPOS, MAX: PR.MAX_INSTRUCCIONES, prompts: { analisis: await PR.activo('analisis'), resumen: await PR.activo('resumen') },
   versiones: { analisis: await PR.versiones('analisis'), resumen: await PR.versiones('resumen') } })));
 r.post('/config/ia', soloGHc, aConfig(req => IA.guardarRubrica(req.user, req.body), 'Criterios guardados: se usan en los análisis nuevos'));
@@ -115,6 +115,7 @@ r.get('/config/ia/prompt/:tipo(analisis|resumen)/v/:v(\\d+)', soloGHc, w(async (
   p: await PR.version(req.user, req.params.tipo, +req.params.v) })));
 
 // Ingreso: GH confirma la fecha real (la persona ocupa la plaza) o registra que no se presentó
+r.post('/ingresos/:id/trasladar', hacer((u,id,b)=>EM.confirmarTraslado(u,id,b),'Traslado confirmado'));
 r.post('/ingresos/:id/confirmar', hacer((u, id, b) => EM.confirmarIngreso(u, id, b), 'Ingreso confirmado: la persona ocupa la plaza y su ficha quedó completa'));
 r.post('/ingresos/:id/no-ingreso', hacer((u, id, b) => EM.noIngreso(u, id, b.motivo, b), 'Registrado: no se presentó. La plaza queda libre'));
 module.exports = r;

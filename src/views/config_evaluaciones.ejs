@@ -4,4 +4,5 @@
 <form method="post" action="/config/elegibles/formatos/<%= p.etapa %>"><input type="hidden" name="_csrf" value="<%= csrf %>">
 <label for="formato-<%= p.etapa %>">Criterios de 1 a 5 (uno por línea)</label><textarea id="formato-<%= p.etapa %>" name="criterios" rows="8" maxlength="5000"><%= p.criterios.join('\n') %></textarea>
 <p class="act"><button class="btn p">Guardar nueva versión</button></p></form></div></section><% }) %>
+<section class="caja"><div class="caja-h"><h2>Plantilla psicotécnica descargable</h2></div><form class="caja-b" method="post" enctype="multipart/form-data" action="/config/elegibles/formatos/psicotecnico/plantilla?_csrf=<%= csrf %>"><label>Formato PDF de GH<input type="file" name="archivo" accept="application/pdf" required></label><button class="btn">Publicar plantilla</button></form></section>
 <%- include('partials/foot') %>

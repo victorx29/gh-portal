@@ -199,3 +199,18 @@ dialog .caja{box-shadow:none;margin:14px 0}dialog .caja>.caja-h{padding:10px 14p
 .filtros .end a.btn:not(.p):not(.s){background:transparent;border-color:transparent;color:var(--pr)}.filtros .end a.btn:not(.p):not(.s):hover{background:var(--pl);border-color:transparent}
 .caja-h .chip{margin:0}.caja-h h3 .chip{margin-left:6px}
 .row>p.sub{flex:1 1 280px;margin:6px 0}
+
+.foto-gh,.foto-inicial{border-radius:50%;object-fit:cover;vertical-align:middle}.foto-inicial{display:inline-grid;place-items:center;width:36px;height:36px;background:#e5eef6;color:#174667;font-weight:700}
+
+.abrir-ficha{display:block;color:inherit;text-decoration:none;overflow-wrap:anywhere}
+.atajos{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;border-top:1px solid var(--bd);padding-top:9px}
+.atajos .btn{padding:5px 8px;font-size:13px;min-height:32px}
+.atajos form{margin:0}
+.panel:has(.perfil-gh){max-width:1080px;margin:auto}
+.perfil-gh>.blk{padding:18px;border:1px solid var(--bd);background:var(--bg);border-radius:14px;box-shadow:var(--shc);margin:0 0 16px}
+.perfil-gh .mh{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.perfil-gh .mh>div{flex:1}
+.perfil-gh .mh h2{margin:0}
+.perfil-gh .kv th{width:32%}
+
+.vista-foto{width:210px;max-width:100%;display:block;margin:12px auto;border-radius:50%;box-shadow:var(--shc)}
