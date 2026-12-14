@@ -214,3 +214,27 @@ dialog .caja{box-shadow:none;margin:14px 0}dialog .caja>.caja-h{padding:10px 14p
 .perfil-gh .kv th{width:32%}
 
 .vista-foto{width:210px;max-width:100%;display:block;margin:12px auto;border-radius:50%;box-shadow:var(--shc)}
+
+/* Formularios y grupos de acciones compartidos. */
+.ponderacion,.criterios-pie{padding:16px 20px}
+.ponderacion input{display:block;max-width:10rem}
+.ponderacion .sub,.criterios-pie .sub{max-width:85ch}
+.act,.acts-f,.atajos,.acciones-decision{align-items:center}
+.acciones-decision{display:flex;flex-wrap:wrap;gap:10px}
+.acciones-decision form,.acciones-decision .act{margin:0}
+.btn.d{background:var(--rdl);color:var(--rd);border-color:var(--rdb)}
+input[type=file]{padding:5px;max-width:100%;min-width:0;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit}
+input[type=file]::file-selector-button{cursor:pointer;font:inherit;font-weight:600;background:var(--pl);color:var(--pr);border:1px solid transparent;border-radius:7px;padding:7px 12px;margin-inline-end:10px}
+input[type=file]:hover::file-selector-button,input[type=file]:focus-visible::file-selector-button{border-color:var(--pr)}
+form.carga-en-linea{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.carga-en-linea>div{flex:1 1 17rem;min-width:0}
+.carga-en-linea>.act{margin:0}
+
+form[enctype="multipart/form-data"].row{align-items:flex-end}
+form[enctype="multipart/form-data"]>.btn{margin-block-start:8px}
+form[enctype="multipart/form-data"].row>input[type=file]{flex:1 1 14rem}
+
+.carga-en-linea>label{flex:1 1 17rem;min-width:0;margin-bottom:0}
+.carga-en-linea input[type=file]{margin-bottom:0}
+.criterio-compartido{display:block;color:var(--mu);margin-top:4px}
+td.porcentaje{white-space:nowrap}

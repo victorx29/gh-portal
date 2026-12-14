@@ -181,6 +181,10 @@
   d.querySelectorAll('form[data-suma]').forEach(f => {
     const out = f.querySelector('[data-suma-total]'); if (!out) return;
     const calc = () => { let s = 0;
+      const pesoVacante=f.elements.peso_requisicion.valueAsNumber;
+      const pesoValido=Number.isInteger(pesoVacante) && pesoVacante>=0 && pesoVacante<=100;
+      f.querySelector('[data-resto-perfil]').textContent=pesoValido?100-pesoVacante:'—';
+      f.querySelector('[data-ejemplo-peso]').textContent=pesoValido?((100-pesoVacante)/5).toLocaleString('es-VE'):'—';
       f.querySelectorAll('[data-peso]').forEach(i => { const a = f.querySelector('[data-activo="' + i.dataset.peso + '"]'); if (a && a.checked) s += parseInt(i.value, 10) || 0; });
       out.textContent = 'Suma de los activos: ' + s + ' de 100'; out.style.color = s === 100 ? '' : 'var(--rd)'; };
     f.addEventListener('input', calc); f.addEventListener('change', calc); calc();

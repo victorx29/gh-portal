@@ -42,7 +42,7 @@
 <details><summary>Adjuntos (<%= adj.length %>)</summary>
 <% adj.forEach(f => { %><div class="cmt"><a href="/adjuntos/<%= f.id %>"><%= f.nombre_original %></a> <small>· <%= f.autor %> · <%= Math.max(1, Math.round(f.tamano / 1024)) %> KB · <%= new Date(f.subido_en).toLocaleDateString('es-VE') %></small></div><% }) %>
 <% if (!adj.length) { %><p class="sub">Sin archivos.</p><% } %>
-<form method="post" action="/requisiciones/<%= x.id %>/adjuntos?_csrf=<%= csrf %>" enctype="multipart/form-data"><label for="ar">Adjuntar (PDF, imágenes, Word, Excel o texto; máximo 10 MB c/u)</label>
-<input id="ar" type="file" name="archivos" multiple accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx,.txt" required><p class="act"><button class="btn">Subir</button></p></form></details>
+<form method="post" action="/requisiciones/<%= x.id %>/adjuntos?_csrf=<%= csrf %>" enctype="multipart/form-data" class="carga-en-linea"><div><label for="ar">Adjuntar (PDF, imágenes, Word, Excel o texto; máximo 10 MB c/u)</label>
+<input id="ar" type="file" name="archivos" multiple accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx,.txt" required></div><p class="act"><button class="btn">Subir</button></p></form></details>
 <details><summary>Línea de tiempo (<%= linea.length %>)</summary>
 <% linea.forEach(i => { %><div class="log"><b><%= i.titulo %></b> — <%= i.autor || 'Sistema' %><br><small><%= new Date(i.fecha).toLocaleString('es-VE') %></small><% if (i.detalle) { %><br><span style="white-space:pre-line"><%= i.detalle %></span><% } %></div><% }) %></details>

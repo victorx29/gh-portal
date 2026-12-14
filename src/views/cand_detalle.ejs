@@ -38,7 +38,7 @@
 <% } else { %><div class="row"><p class="sub">Registrado el <%= fd(ca.consentimiento_en) %> · <%= ca.consentimiento_ref %></p>
 <form method="post" action="/candidaturas/<%= ca.id %>/consentimiento" class="inl" data-confirm="Sin consentimiento no se pueden pedir análisis nuevos de este postulado." data-ok="Retirar"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="req" value="<%= ca.requisicion_id %>"><input type="hidden" name="retirar" value="1"><button class="btn g">Retirar</button></form></div><% } %>
 <p><%= ca.cv_nombre ? 'CV: ' : 'Aún no hay CV.' %><% if (ca.cv_nombre) { %><a href="/cv/<%= ca.cv_archivo_id %>"><%= ca.cv_nombre %></a> <small class="mu">(<%= fd(ca.cv_subido_en) %>)</small><% } %></p>
-<form method="post" action="/candidaturas/<%= ca.id %>/cv?_csrf=<%= csrf %>" enctype="multipart/form-data" class="row"><input type="hidden" name="req" value="<%= ca.requisicion_id %>">
+<form method="post" action="/candidaturas/<%= ca.id %>/cv?_csrf=<%= csrf %>" enctype="multipart/form-data" class="carga-en-linea"><input type="hidden" name="req" value="<%= ca.requisicion_id %>">
 <div><label for="cv-<%= ca.id %>"><%= ca.cv_nombre ? 'Reemplazar CV' : 'Subir CV' %> (PDF, Word, texto o imagen; máx. 5 MB)</label><input id="cv-<%= ca.id %>" type="file" name="cv" accept="<%= EXT.join(',') %>" required></div><p class="act"><button class="btn"><%- ic('subir') %>Subir</button></p></form>
 </div></section>
 <section class="caja"><div class="caja-h"><h3>Análisis con IA</h3><% if (ia && ia.estado === 'listo') { %><span class="chip"><%= Number(ia.puntaje).toFixed(0) %>/100</span><% } else if (ia && ia.estado === 'pendiente') { %><span class="chip"><span class="o-mini" aria-hidden="true"></span>En curso</span><% } else if (ia && ia.estado === 'error') { %><span class="chip w">Falló</span><% } %></div><div class="caja-b">
@@ -53,8 +53,8 @@
 <p class="sub"><% if(ia.solicitud){ %>Requisición <%= ia.solicitud.peso_aplicado %> % · Perfil <%= 100-ia.solicitud.peso_aplicado %> %. <% } %>Gestión Humana decide. La IA contrasta evidencia del CV. No considera foto, edad, sexo, estado civil, nacionalidad, religión ni salud.</p>
 <p><%= R.resumen %></p>
 <div class="tw"><table class="mid"><tr><th>Criterio</th><th>Peso</th><th>Puntaje</th><th>Evidencia en el CV</th></tr>
-<% R.criterios.forEach(c => { %><tr><td><%= c.nombre %></td><td><%= Number(Number(c.peso).toFixed(2)) %> %</td><td><span class="chip<%= c.puntaje >= 3 ? '' : ' w' %>"><%= c.puntaje %>/5</span></td><td><%= c.evidencia || '—' %></td></tr><% }) %></table></div>
-<% [['Fortalezas', R.fortalezas], ['Brechas por verificar', R.brechas], ['Preguntas sugeridas para la entrevista', R.preguntas], ['Alertas', R.alertas]].forEach(([t, l]) => { if ((l || []).length) { %><details<%= t === 'Brechas por verificar' || t === 'Alertas' ? ' open' : '' %>><summary><%= t %> (<%= l.length %>)</summary><ul><% l.forEach(x => { %><li><%= x %></li><% }) %></ul></details><% } }) %>
+<% R.criterios.forEach(c => { %><tr><td><%= c.nombre %><% if(c.contraste?.length){ %><small class="criterio-compartido">Incluye el contraste con <%= c.contraste.map(d=>d.criterio).join(', ') %> del perfil</small><% } %></td><td class="porcentaje"><%= Number(Number(c.peso).toFixed(2)) %> %</td><td><span class="chip<%= c.puntaje >= 3 ? '' : ' w' %>"><%= c.puntaje %>/5</span></td><td><%= c.evidencia || '—' %></td></tr><% }) %></table></div>
+<% [['Fortalezas', R.fortalezas], ['Brechas por verificar', R.brechas], ['Preguntas sugeridas para la entrevista', R.preguntas], ['Alertas', R.alertas]].forEach(([t, l]) => { if ((l || []).length) { %><details open><summary><%= t %> (<%= l.length %>)</summary><ul><% l.forEach(x => { %><li><%= x %></li><% }) %></ul></details><% } }) %>
 <% } } %>
 <% if (ca.cv_nombre && ca.consentimiento_en && (!ia || ia.estado !== 'pendiente' || ia.cv_archivo_id !== ca.cv_archivo_id)) { %><form method="post" action="/candidaturas/<%= ca.id %>/analizar" class="act"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="req" value="<%= ca.requisicion_id %>"><button class="btn<%= ia && ia.cv_archivo_id === ca.cv_archivo_id && ia.estado === 'listo' ? '' : ' p' %>"><%= ia && ia.cv_archivo_id === ca.cv_archivo_id ? (ia.estado === 'error' ? 'Reintentar análisis' : 'Analizar de nuevo') : 'Analizar con IA' %></button></form><% } %>
 </div></section>
@@ -79,10 +79,9 @@
 <% if (activa) { %>
 <%- include('partials/registro', { action: '/candidaturas/' + ca.id + '/registro', reg: registro, et: et, reqId: ca.requisicion_id }) %>
 <section class="caja decide"><div class="caja-h"><h3>Decisión sobre la candidatura</h3></div><div class="caja-b">
-<% if (siguiente) { %><% if (bloqueos.length) { %><div class="flash err" role="alert"><b>No puede avanzar todavía</b><ul><% bloqueos.forEach(b => { %><li><%= b %></li><% }) %></ul></div><% } %>
-<form method="post" action="/candidaturas/<%= ca.id %>/avanzar" class="act" data-confirm="¿Pasar a <%= siguiente.nombre %>?" data-ok="Continuar"><input type="hidden" name="desde" value="<%= ca.etapa %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="req" value="<%= ca.requisicion_id %>"><button class="btn p">Avanzar a <%= siguiente.nombre %></button></form><% } %>
-<details><summary>Rechazar la candidatura</summary><form method="post" action="/candidaturas/<%= ca.id %>/rechazar" data-confirm="¿Cerrar esta candidatura?" data-ok="Continuar"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="req" value="<%= ca.requisicion_id %>">
-<%- include('partials/cierre_elegible',{motivos:motivosCierre,p:'cerrar-cand'}) %><p class="act"><button class="btn d">Cerrar candidatura</button></p></form></details>
+<% if (siguiente && bloqueos.length) { %><div class="flash err" role="alert"><b>No puede avanzar todavía</b><ul><% bloqueos.forEach(b => { %><li><%= b %></li><% }) %></ul></div><% } %>
+<div class="acciones-decision"><% if (siguiente) { %><form method="post" action="/candidaturas/<%= ca.id %>/avanzar" class="act" data-confirm="¿Pasar a <%= siguiente.nombre %>?" data-ok="Continuar"><input type="hidden" name="desde" value="<%= ca.etapa %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="req" value="<%= ca.requisicion_id %>"><button class="btn p">Avanzar a <%= siguiente.nombre %></button></form><% } %>
+<a class="btn d" href="/candidaturas/<%= ca.id %>?accion=cerrar" data-modal2>Rechazar candidatura</a></div>
 </div></section>
 <% } else if (!ingreso) { %><p class="empty">Esta candidatura está cerrada.</p>
 <% if(et?.clase==='cierre' && !ca.cierre_clasificacion){ %><details><summary>Clasificar cierre histórico en Elegibles</summary>

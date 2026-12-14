@@ -6,10 +6,10 @@
   <li><b>Sube el Listado</b> y revisa: personas nuevas, plazas que se ocupan, plazas «por regularizar» y pendientes.</li>
   <li><b>Aplica.</b> Las personas de empresas sin estructura en el portal quedan pendientes y se importan cuando exista su estructura.</li></ol>
 <div class="g2">
-<form method="post" action="/empleados/importar?_csrf=<%= csrf %>" enctype="multipart/form-data" class="blk"><label for="li">Listado de Activos (.xlsx)</label>
-<input id="li" type="file" name="archivo" accept=".xlsx" required><p class="act"><button class="btn p"><%- ic('subir') %>Revisar Listado</button></p></form>
-<form method="post" action="/empleados/equivalencias?_csrf=<%= csrf %>" enctype="multipart/form-data" class="blk"><label for="eqf">Equivalencias (.xlsx)</label>
-<input id="eqf" type="file" name="archivo" accept=".xlsx" required><p class="act"><button class="btn"><%- ic('subir') %>Revisar equivalencias</button></p></form></div>
+<form method="post" action="/empleados/importar?_csrf=<%= csrf %>" enctype="multipart/form-data" class="blk carga-en-linea"><div><label for="li">Listado de Activos (.xlsx)</label>
+<input id="li" type="file" name="archivo" accept=".xlsx" required></div><p class="act"><button class="btn p"><%- ic('subir') %>Revisar Listado</button></p></form>
+<form method="post" action="/empleados/equivalencias?_csrf=<%= csrf %>" enctype="multipart/form-data" class="blk carga-en-linea"><div><label for="eqf">Equivalencias (.xlsx)</label>
+<input id="eqf" type="file" name="archivo" accept=".xlsx" required></div><p class="act"><button class="btn"><%- ic('subir') %>Revisar equivalencias</button></p></form></div>
 <% if (eq) { %><%- include('partials/carga_preview', { res: { ...eq, kpis: [['Equivalencias nuevas', eq.resumen.nuevas], ['Equivalencias que cambian', eq.resumen.cambian]] }, aplicar: '/empleados/equivalencias/aplicar', descartar: '/empleados/importar' }) %><% } %>
 <% if (res) { const s = res.resumen; %>
 <%- include('partials/carga_preview', { res: { ...res, kpis: [['Personas nuevas', s.nuevas], ['Ocupan una plaza existente', s.plazasExistentes], ['Plazas «por regularizar»', s.plazasPorRegularizar], ['Perfiles mínimos nuevos', s.perfilesNuevos], ['Puestos nuevos', s.puestosNuevos], ['Fichas que se actualizan', s.actualizan], ['Sin cambios', s.sinCambio], ['Pendientes', s.pendEstructura + s.pendDepartamento], ['Excluidos (socios y presidencia)', s.excluidas]] }, aplicar: '/empleados/importar/aplicar', descartar: '/empleados/importar' }) %>

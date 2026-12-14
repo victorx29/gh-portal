@@ -5,11 +5,11 @@
 <p><%= a.cargo %> · <%= a.profesion || a.formacion?.titulo || 'Profesión por completar' %></p>
 <% if(a.formacion?.grado || a.formacion?.anios || a.experiencia){ %><p><%= [a.formacion?.grado,a.formacion?.anios && a.formacion.anios+' años de experiencia',a.experiencia].filter(Boolean).join(' · ') %></p><% } %>
 <% if(v){ %><p class="sub">Registró <%= v.autor %> · <%= new Date(v.creado_en).toLocaleString('es-VE',{timeZone:'America/Caracas'}) %></p><% } %>
-<% if(preguntas.length){ %><details><summary>Preguntas sugeridas por IA</summary><p class="sub">Revisa cuáles corresponden al cargo antes de incluirlas.</p><ul><% preguntas.forEach(q=>{ %><li><%= q %></li><% }) %></ul></details><% } %>
+<% if(preguntas.length){ %><details open><summary>Preguntas sugeridas por IA</summary><p class="sub">Revisa cuáles corresponden al cargo antes de incluirlas.</p><ul><% preguntas.forEach(q=>{ %><li><%= q %></li><% }) %></ul></details><% } %>
 <% if(sugeridas.length){ %><details><summary>Preguntas incorporadas al expediente</summary><% sugeridas.forEach(d=>{ %><p><%= d.autor %> · <%= new Date(d.creado_en).toLocaleDateString('es-VE') %></p><ul><% d.preguntas.forEach(p=>{ %><li><%= p %></li><% }) %></ul><% }) %></details><% } %>
 <% if(psicotecnica){ %><a class="btn" href="<%= base %>/archivos/<%= psicotecnica.id %>" data-sin-carga>Descargar plantilla psicotécnica GH</a><% } %>
 <% adjuntos.forEach(f=>{ %><p><a href="<%= base %>/archivos/<%= f.id %>" data-sin-carga><%= f.nombre %></a></p><% }) %>
-<% if(editable){ %><form method="post" action="<%= base %>/escaneado?_csrf=<%= csrf %>" enctype="multipart/form-data"><label>Evaluación escaneada en PDF<input name="archivo" type="file" accept="application/pdf" required></label><button class="btn">Adjuntar evaluación</button></form><% } %>
+<% if(editable){ %><form method="post" action="<%= base %>/escaneado?_csrf=<%= csrf %>" class="carga-en-linea" enctype="multipart/form-data"><label>Evaluación escaneada en PDF<input name="archivo" type="file" accept="application/pdf" required></label><button class="btn">Adjuntar evaluación</button></form><% } %>
 <form method="post" action="<%= base %>" data-sin-volver><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="anterior" value="<%= v?.id || '' %>"><input type="hidden" name="version" value="<%= plantilla.version %>">
 <fieldset <%= editable?'':'disabled' %>><legend>Evaluación</legend>
 <div class="g2"><div><label for="eva-fecha">Fecha</label><input id="eva-fecha" type="date" name="fecha" value="<%= x.fecha || '' %>"></div>

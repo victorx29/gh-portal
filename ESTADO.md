@@ -1,9 +1,10 @@
 # ESTADO.md — actualizar en cada entrega
 
-Última revisión: 13-12-2026, contra el código `gh-portal` 0.9.6.2 (migraciones 001–023).
+Última revisión: 14-12-2026, contra el código 0.9.6.3 (migraciones 001–023).
 
 ## Versión
-- **Preparada para pruebas:** 0.9.6.2. Requisiciones y ponderación de IA, formación, movilidad, tarjetas, mínimos, entrevistas y ficha con foto. Ver UPDATE_0.9.6.2.md.
+- **Preparada para pruebas:** 0.9.6.3. Correcciones de ponderación, entrevista, criterios y formularios. Ver UPDATE_0.9.6.3.md.
+- **Base:** 0.9.6.2. Requisiciones y ponderación de IA, formación, movilidad, tarjetas, mínimos, entrevistas y ficha con foto. Ver UPDATE_0.9.6.2.md.
 - **Base anterior:** 0.9.6.1, Elegibles, entrevistas, recordatorio de correo, favicon y acceso contextual a Conciliación. Incluye migración 022.
 - **Aprobada por Victor en pruebas:** 0.9.6, expediente documental de empleados.
 - **Entregada previamente:** 0.9.5.2 (24-11-2026): menú «Selección» con la bandeja de requisiciones en Selección, papeles de botón
