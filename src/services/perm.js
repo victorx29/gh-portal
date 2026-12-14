@@ -1,9 +1,10 @@
 const { q } = require('../db');
 async function cargarUsuario(id) {
-  const u = (await q('select id,nombre,email,activo from usuario where id=$1', [id])).rows[0];
+  const u = (await q('select id,nombre,email,activo,preparacion_permisos from usuario where id=$1', [id])).rows[0];
   if (!u || !u.activo) return null;
   u.roles = (await q('select ur.rol, ur.empresa_id, ur.unidad_id, un.nombre unidad from usuario_rol ur left join unidad un on un.id=ur.unidad_id where ur.usuario_id=$1', [id])).rows;
   u.rolesTxt = [...new Set(u.roles.map(r => r.rol))].join(', ') || 'sin rol';
+  u.prep = require('./prep_permisos').permisos(u);
   return u;
 }
 const esGH = u => u.roles.some(r => r.rol === 'gh' || r.rol === 'superadmin');   // superadmin incluye todo lo de GH

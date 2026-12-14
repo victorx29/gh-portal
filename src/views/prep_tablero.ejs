@@ -1,0 +1,11 @@
+<%- include('partials/head') %>
+<div class="top"><div><h1>Preparación de ingresos</h1><p class="sub">Recursos por cupo de las requisiciones aprobadas</p></div></div>
+<form class="filtros" method="get"><div><label for="q">Requisición GH, número ERP o serial</label><input id="q" name="q" value="<%= filtro %>"></div><button class="btn s">Buscar</button><% if(filtro){ %><a class="btn" href="/preparacion">Limpiar</a><% } %></form>
+<div class="board">
+<% for(const grupo of ['Pendiente','En preparación','Listo','Cancelada']) { const grupoLista=lista.filter(c=>c.grupo===grupo); %>
+<section class="col"><div class="ch"><%= grupo %><span><%= grupoLista.length %></span></div>
+<% for(const c of grupoLista){ %><article class="card"><a class="abrir-ficha" href="/preparacion/<%= c.id %>">
+<span class="chip"><%= c.grupo==='Cancelada'?'Cancelada':c.dias==null?'Fecha por definir':c.dias===0?'Ingreso previsto hoy':c.dias>0?'Ingreso en '+c.dias+' días':'Fecha prevista hace '+Math.abs(c.dias)+' días' %></span>
+<h4><%= c.cargo %></h4><p><%= c.codigo %> · Cupo <%= c.numero %></p><p><%= c.empresa %><%= c.sede?' · '+c.sede:'' %></p>
+<p><%= c.candidato || 'Pendiente de confirmar candidato' %></p><small><%= c.etapa %> · <%= c.lineas.length %> recursos</small></a></article><% } %></section><% } %></div>
+<%- include('partials/foot') %>

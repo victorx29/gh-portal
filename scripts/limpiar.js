@@ -53,6 +53,9 @@ async function transacciones(c) {
   await c.query('delete from trabajador where id = any($1)', [huerfanos]);
   await c.query('delete from seleccion_evento_consulta');
   await c.query('delete from seleccion_evaluacion');
+  await c.query('delete from prep_nota');
+  await c.query('delete from prep_linea');
+  await c.query('delete from prep_cupo');
   await c.query('delete from candidatura_registro_version');
   await c.query('delete from etapa_registro'); await c.query('update candidatura set cv_archivo_id=null'); await c.query('delete from candidatura');
   archivos.push(...(await c.query('delete from cv_archivo returning ruta')).rows.map(r => r.ruta));

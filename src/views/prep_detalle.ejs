@@ -1,0 +1,12 @@
+<%- include('partials/head') %>
+<% const ruta='/preparacion/'+c.id, puede=k=>user.prep.includes(k); %>
+<div class="top"><div><a href="/preparacion">Preparación de ingresos</a><h1><%= c.codigo %> · Cupo <%= c.numero %></h1><p class="sub"><%= c.cargo %> · <%= c.empresa %> · <%= cancelada?'Cancelada':c.etapa %></p></div></div>
+<section class="caja"><div class="caja-h"><h2>Ingreso</h2><% if(!cancelada && puede('gh')){ %><a class="btn s" data-modal href="<%= ruta %>?accion=datos">Editar fecha y sede</a><% } %></div><div class="caja-b">
+<p><strong><%= c.candidato || 'Pendiente de confirmar candidato' %></strong></p><p>Fecha tentativa · <%= c.fecha || 'Por definir' %><br>Sede · <%= c.sede || 'Por definir' %></p></div></section>
+<section class="caja"><div class="caja-h"><h2>Recursos</h2><% if(!cancelada&&puede('lineas')){ %><a class="btn s" data-modal href="<%= ruta %>?accion=agregar">Agregar recurso</a><% } %></div><div class="tw"><table><thead><tr><th>Recurso</th><th>Estado</th><th>Requisición ERP</th><th>Serial o correo</th><th>Acciones</th></tr></thead><tbody>
+<% for(const l of lineas){ %><tr><td><%= l.nombre %><br><small><%= l.tipo %></small></td><td><%= l.retirada?'Retirado':l.estado %></td><td><%= l.erp||'—' %><% if(l.comprado){ %><br><span class="chip">Compra confirmada</span><% } %></td><td><%= l.serial||l.correo||'—' %></td><td>
+<% if(!l.retirada){ const acciones=cancelada?(l.tipo==='Equipo'?[['equipos','reasignar','Reasignar']]:[]):[['equipos','equipo','Actualizar'],...(l.tipo==='Equipo'?[['compras','compra','Registrar compra']]:[]),['lineas','retirar','Retirar']];
+for(const [perm,accion,label] of [...acciones,['comentar','comentar','Comentar']]){ if(puede(perm)){ %><a class="btn <%= accion==='retirar'?'d':'' %>" data-modal href="<%= ruta %>?accion=<%= accion %>&amp;linea=<%= l.id %>"><%= label %></a> <% } } } %></td></tr><% } %></tbody></table></div></section>
+<section class="caja"><div class="caja-h"><h2>Comentarios e historial</h2><% if(puede('comentar')){ %><a class="btn s" data-modal href="<%= ruta %>?accion=comentar">Comentar requisición</a><% } %></div><div class="caja-b">
+<% if(!notas.length){ %><p>Todavía no hay comentarios.</p><% } for(const n of notas){ %><p><strong><%= n.autor_nombre %></strong> · <%= n.recurso||'Requisición' %> · <%= new Date(n.fecha).toLocaleString('es-VE',{timeZone:'America/Caracas'}) %><br><%= n.texto %></p><% } %></div></section>
+<%- include('partials/foot') %>

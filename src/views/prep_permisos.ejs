@@ -1,0 +1,7 @@
+<div class="mh"><h2>Permisos de preparación · <%= persona.nombre %></h2><button class="btn" data-close>Cerrar</button></div>
+<% if(superior){ %><p>El superadmin tiene acceso completo.</p><% }else{ %>
+<form method="post" action="/preparacion/permisos/<%= persona.id %>"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<label>Configuración<select name="plantilla"><option value="">Guardar las casillas seleccionadas</option><% for(const perfil of Object.keys(perfiles)){ %><option><%= perfil %></option><% } %></select></label>
+<p class="sub">Elige un área para aplicar sus permisos iniciales, o ajusta las casillas. «Ver tablero» habilita el acceso. Confirmar candidatos requiere además el rol GH.</p>
+<% for(const [k,v] of Object.entries(etiquetas)){ %><label class="chk"><input type="checkbox" name="perm" value="<%= k %>" <%= persona.prep.includes(k)?'checked':'' %>><%= v %></label><% } %>
+<p class="act"><button type="button" class="btn" data-close>Cancelar</button><button class="btn p">Guardar permisos</button></p></form><% } %>

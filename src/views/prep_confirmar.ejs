@@ -1,0 +1,5 @@
+<div class="mh"><h2>Confirmar para preparación de ingreso</h2><button class="btn" data-close>Cerrar</button></div>
+<% if(!opciones.length){ %><p>No hay cupos disponibles para vincular esta candidatura.</p><% }else{ %>
+<p>Al confirmar, las áreas autorizadas verán el nombre de <strong><%= opciones[0].nombre %></strong>.</p>
+<% for(const c of opciones){ %><form method="post" action="/preparacion/<%= c.id %>/confirmar" data-confirm="¿Confirmar a <%= c.nombre %> en el cupo <%= c.numero %>?" data-ok="Continuar">
+<input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="candidatura" value="<%= id %>"><button class="btn s"><%= c.codigo %> · Cupo <%= c.numero %></button></form><% } } %>
