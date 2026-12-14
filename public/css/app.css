@@ -200,6 +200,11 @@ dialog .caja{box-shadow:none;margin:14px 0}dialog .caja>.caja-h{padding:10px 14p
 .caja-h .chip{margin:0}.caja-h h3 .chip{margin-left:6px}
 .row>p.sub{flex:1 1 280px;margin:6px 0}
 
+.foto-enlace{display:inline-flex;flex-direction:column;align-items:center;gap:.25rem;flex-shrink:0;font-size:.85rem}
+.foto-ampliada{display:block;width:min(100%,480px);height:auto;max-height:65vh;object-fit:contain;margin:1rem auto}
+.pipeline-acciones,.pipeline-acciones form{display:flex;align-items:center;flex-wrap:wrap;gap:.375rem}
+.pipeline-acciones form,.pipeline-reglas{margin:0}
+.pipeline-reglas{padding-inline-start:1.2rem}
 .foto-gh,.foto-inicial{border-radius:50%;object-fit:cover;vertical-align:middle}.foto-inicial{display:inline-grid;place-items:center;width:36px;height:36px;background:#e5eef6;color:#174667;font-weight:700}
 
 .abrir-ficha{display:block;color:inherit;text-decoration:none;overflow-wrap:anywhere}

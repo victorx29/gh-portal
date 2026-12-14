@@ -1,22 +1,60 @@
 <%- include('partials/head') %>
-<div class="top"><div><%- include('partials/crumb', { aqui: 'Pipelines' }) %><h1>Pipelines</h1><p class="sub">Columnas por empresa. Las fijas (inicio, Ingreso y cierre) no se mueven; GH agrega las intermedias y define qué se valida para salir de cada una. Las tarjetas solo avanzan.</p></div></div>
+<div class="top"><div>
+  <%- include('partials/crumb', { aqui: 'Pipelines' }) %>
+  <h1>Pipelines</h1><p class="sub">Define las etapas de cada tablero y las verificaciones necesarias para avanzar.</p>
+</div></div>
 <%- include('partials/config_nav') %>
-<form method="get" action="/config/pipelines" class="row"><label class="sr" for="tp">Tablero</label><select id="tp" name="tipo" data-autosubmit><option value="requisicion"<%= tipo === 'requisicion' ? ' selected' : '' %>>Tablero de requisiciones</option><option value="seleccion"<%= tipo === 'seleccion' ? ' selected' : '' %>>Tablero de selección</option></select>
-<label class="sr" for="em">Empresa</label><select id="em" name="empresa" data-autosubmit><option value="">Estándar del grupo</option><% empresas.forEach(e => { %><option value="<%= e.id %>"<%= e.id === emp ? ' selected' : '' %>><%= e.nombre %></option><% }) %></select></form>
-<% if (!p) { %><div class="empty" style="margin-top:14px">Esta empresa usa el estándar del grupo.
-<form method="post" action="/config/pipelines/clonar" class="act" style="justify-content:center"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="tipo" value="<%= tipo %>"><input type="hidden" name="empresa" value="<%= emp %>"><button class="btn p">Personalizar para esta empresa</button></form></div>
-<% } else { %>
-<% if (!editable) { %><p class="flash err">El estándar del grupo solo lo edita el superadmin. Personaliza una empresa para cambiar sus columnas.</p><% } %>
-<div class="tw"><table><tr><th>Columna</th><th>Validaciones para salir de ella</th><th></th></tr>
-<% etapas.forEach(e => { const rg = e.reglas || {}; const fija = e.clase !== 'normal'; %><tr><td colspan="2">
-<form method="post" action="/config/etapas/<%= e.id %>/editar"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="tipo" value="<%= tipo %>"><input type="hidden" name="empresa" value="<%= emp %>">
-<div class="g2"><div><label for="n<%= e.id %>">Nombre <span class="chip"><%= e.clase %></span></label><input id="n<%= e.id %>" name="nombre" value="<%= e.nombre %>" <%= editable ? '' : 'disabled' %>></div>
-<div><% if (e.clase === 'cierre' || e.clase === 'exito') { %><p class="sub">Sin validaciones: es una columna final.</p><% } else { %><label class="chk"><input type="checkbox" name="requiere_resultado" <%= rg.requiere_resultado ? 'checked' : '' %> <%= editable ? '' : 'disabled' %>>Requiere resultado «Apto»</label>
-<label for="c<%= e.id %>">Checklist (una por línea)</label><textarea id="c<%= e.id %>" name="checklist" rows="2" <%= editable ? '' : 'disabled' %>><%= (rg.checklist || []).join('\n') %></textarea><% } %></div></div>
-<% if (editable) { %><p class="act"><button class="btn">Guardar</button></p><% } %></form></td>
-<td><% if (editable && !fija) { %><form method="post" action="/config/etapas/<%= e.id %>/mover" class="inl"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="tipo" value="<%= tipo %>"><input type="hidden" name="empresa" value="<%= emp %>"><button class="btn" name="dir" value="up" aria-label="Subir columna">↑</button><button class="btn" name="dir" value="down" aria-label="Bajar columna">↓</button></form>
-<form method="post" action="/config/etapas/<%= e.id %>/quitar" class="inl"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="tipo" value="<%= tipo %>"><input type="hidden" name="empresa" value="<%= emp %>"><button class="btn d">Quitar</button></form><% } %></td></tr><% }) %></table></div>
-<% if (editable) { %><h2 class="h2s">Agregar columna</h2><form method="post" action="/config/etapas" class="g2 form-max"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="tipo" value="<%= tipo %>"><input type="hidden" name="empresa" value="<%= emp %>"><input type="hidden" name="pipeline_id" value="<%= p.id %>">
-<div><label for="an">Nombre</label><input id="an" name="nombre" required></div><div><label for="ad">Después de</label><select id="ad" name="despues_id"><% etapas.filter(e => e.clase === 'inicio' || e.clase === 'normal').forEach(e => { %><option value="<%= e.id %>"><%= e.nombre %></option><% }) %></select></div>
-<div class="end"><button class="btn p">Agregar</button></div></form><% } %><% } %>
+<form method="get" action="/config/pipelines" class="filtros">
+  <div><label for="tp">Tablero</label>
+    <select id="tp" name="tipo" data-autosubmit>
+      <option value="requisicion" <%= tipo === 'requisicion' ? 'selected' : '' %>>Requisiciones</option>
+      <option value="seleccion" <%= tipo === 'seleccion' ? 'selected' : '' %>>Selección</option>
+    </select>
+  </div>
+  <div><label for="em">Empresa</label>
+    <select id="em" name="empresa" data-autosubmit>
+      <option value="">Estándar del grupo</option>
+      <% empresas.forEach(e => { %><option value="<%= e.id %>" <%= e.id === emp ? 'selected' : '' %>><%= e.nombre %></option><% }) %>
+    </select>
+  </div>
+</form>
+<% const base = '/config/pipelines?tipo=' + tipo + '&empresa=' + (emp || '');
+   const clases = { inicio:'Inicio', normal:'Intermedia', exito:'Final de éxito', cierre:'Cierre' };
+   const intermedias = etapas.filter(e => e.clase === 'normal'); %>
+<section class="caja">
+  <div class="caja-h"><h2>Etapas del tablero</h2>
+    <% if (editable) { %><a class="btn s" href="<%= base %>&amp;form=nueva" data-modal>Agregar etapa</a>
+    <% } else if (!p && emp) { %>
+      <form method="post" action="/config/pipelines/clonar" data-confirm="¿Crear un tablero propio para esta empresa con las etapas actuales del grupo?" data-ok="Continuar">
+        <%- include('partials/pipeline_contexto') %><button class="btn s">Personalizar para esta empresa</button>
+      </form>
+    <% } %>
+  </div>
+  <% if (!editable) { %><div class="caja-b"><p class="sub"><%= p ? 'Solo el superadmin puede editar el estándar del grupo.' : 'Esta empresa utiliza las etapas del estándar del grupo.' %></p></div><% } %>
+  <div class="tw"><table>
+    <thead><tr><th scope="col">Orden</th><th scope="col">Etapa</th><th scope="col">Validaciones para avanzar</th><% if (editable) { %><th scope="col">Acciones</th><% } %></tr></thead>
+    <tbody><% etapas.forEach((e, i) => { const reglas = e.reglas || {}, normal = e.clase === 'normal';
+      const validaciones = [...(reglas.requiere_resultado ? ['Resultado «Apto»'] : []), ...(reglas.checklist || [])]; %>
+      <tr><td><%= i + 1 %></td><td><strong><%= e.nombre %></strong><br><small><%= clases[e.clase] || e.clase %></small></td>
+        <td><% if (['exito','cierre'].includes(e.clase)) { %>Etapa final
+            <% } else if (validaciones.length) { %><ul class="pipeline-reglas"><% validaciones.forEach(v => { %><li><%= v %></li><% }) %></ul>
+            <% } else { %>Sin verificaciones<% } %></td>
+        <% if (editable) { %><td><div class="pipeline-acciones">
+          <a class="btn" data-modal href="<%= base %>&amp;etapa=<%= e.id %>" aria-label="Editar <%= e.nombre %>">Editar</a>
+          <% if (normal) { %>
+            <form method="post" action="/config/etapas/<%= e.id %>/mover">
+              <%- include('partials/pipeline_contexto') %>
+              <% for (const [dir, texto, habilitada] of [['up','Subir',e.id !== intermedias[0].id], ['down','Bajar',e.id !== intermedias.at(-1).id]]) { %>
+                <button class="btn" name="dir" value="<%= dir %>" aria-label="<%= texto + ' ' + e.nombre %>" data-confirm="¿<%= texto %> la etapa «<%= e.nombre %>»?" data-ok="Continuar" <%= habilitada ? '' : 'disabled' %>><%= dir === 'up' ? '↑' : '↓' %></button>
+              <% } %>
+            </form>
+            <form method="post" action="/config/etapas/<%= e.id %>/quitar" data-confirm="¿Quitar la etapa «<%= e.nombre %>» de este tablero?" data-ok="Continuar" data-peligro>
+              <%- include('partials/pipeline_contexto') %><button class="btn d" aria-label="Quitar <%= e.nombre %>">Quitar</button>
+            </form>
+          <% } %>
+        </div></td><% } %>
+      </tr>
+    <% }) %></tbody>
+  </table></div>
+</section>
 <%- include('partials/foot') %>

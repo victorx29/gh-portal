@@ -12,6 +12,14 @@ r.get(FOTO,gh,w(async(req,res)=>{
   const img=Buffer.from(f.imagen);
   res.set('Cache-Control','private, no-store').type(img[0]===137?'png':'jpeg').send(img);
 }));
+r.get(FOTO + '/ver', gh, w(async (req, res) => {
+  const { id } = req.params;
+  const persona = (await q('select t.nombres, t.apellidos from trabajador t join foto_empleado f on f.trabajador_id=t.id where t.id=$1', [id])).rows[0];
+  if (!persona) throw E(404, 'Foto no disponible');
+  res.set('Cache-Control', 'private, no-store');
+  modal(req, res, 'foto_ver', { title: 'Foto de perfil', nav: 'empleados', id,
+    nombre: [persona.nombres, persona.apellidos].filter(Boolean).join(' '), enModal: !!req.get('X-Modal') });
+}));
 r.get(FOTO+'/editar',gh,w(async(req,res)=>modal(req,res,'foto_form',{title:'Foto del empleado',id:req.params.id,nav:'empleados'})));
 r.post(FOTO,gh,(req,res,next)=>subirFoto(req,res,e=>e?next(E(400,'La foto debe pesar como máximo 5 MB')):next()),w(async(req,res)=>{
   const info=await require('../services/expediente_archivos').validarArchivo(req.file,5);

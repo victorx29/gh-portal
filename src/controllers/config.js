@@ -1,4 +1,4 @@
-const r = require('express').Router(), PL = require('../services/pipelines'), P = require('../services/perm'), { q, tx } = require('../db'), { w, E, flash } = require('../util');
+const r = require('express').Router(), PL = require('../services/pipelines'), P = require('../services/perm'), { q, tx } = require('../db'), { w, E, flash, modal } = require('../util');
 const TIPOS = ['requisicion', 'seleccion'];
 r.use('/config', (req, res, next) => P.esGH(req.user) ? next() : next(E(403, 'Solo Gestión Humana')));
 const sup = (req, res, next) => P.esSuper(req.user) ? next() : next(E(403, 'Solo el superadmin'));
@@ -17,7 +17,17 @@ r.get('/config/pipelines', w(async (req, res) => {
   const tipo = TIPOS.includes(req.query.tipo) ? req.query.tipo : 'requisicion', emp = req.query.empresa ? +req.query.empresa : null;
   const empresas = (await q('select id,coalesce(razon_social,nombre) nombre,siglas from empresa where activa order by 2')).rows;
   const p = (await q('select * from pipeline where tipo=$1 and empresa_id is not distinct from $2', [tipo, emp])).rows[0] || null;
-  const etapas = p ? (await q('select * from etapa where pipeline_id=$1 and activa order by orden', [p.id])).rows : [];
+  const etapas = p ? (await q('select * from etapa where pipeline_id=$1 and activa order by orden', [p.id])).rows : (await PL.resolver(null, tipo)).etapas;
+  if (req.query.form === 'nueva' || req.query.etapa) {
+    if (!p) throw E(400, 'Personaliza primero el tablero de la empresa');
+    await puedePipeline(req.user, p.id);
+    const etapa = req.query.etapa ? etapas.find(e => e.id === Number(req.query.etapa)) : null;
+    if (req.query.etapa && !etapa) throw E(404, 'Etapa no encontrada en este tablero');
+    return modal(req, res, 'pipeline_etapa_form', {
+      title: etapa ? 'Editar etapa' : 'Agregar etapa', nav: 'config', tipo, emp, pipeline: p,
+      etapas, etapa, enModal: !!req.get('X-Modal'), volver: '/config/pipelines?tipo=' + tipo + '&empresa=' + (emp || '')
+    });
+  }
   res.render('config_pipelines', { title: 'Pipelines', nav: 'config', sub: 'pipelines', tipo, emp, empresas, p, etapas, editable: !!p && (p.empresa_id != null || P.esSuper(req.user)) });
 }));
 r.post('/config/pipelines/clonar', guardado(req => PL.clonar(+req.body.empresa, req.body.tipo), 'Pipeline personalizado creado'));

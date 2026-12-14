@@ -1,0 +1,26 @@
+<div class="mh"><h2><%= title %></h2></div>
+<form method="post" <%= enModal ? '' : 'data-sin-volver' %> action="<%= etapa ? '/config/etapas/' + etapa.id + '/editar' : '/config/etapas' %>">
+  <%- include('partials/pipeline_contexto') %>
+  <div class="blk">
+    <label for="etapa-nombre">Nombre de la etapa</label>
+    <input id="etapa-nombre" name="nombre" value="<%= etapa?.nombre || '' %>" required>
+  </div>
+  <% if (!etapa) { %>
+    <input type="hidden" name="pipeline_id" value="<%= pipeline.id %>">
+    <label for="etapa-posicion">Insertar después de</label>
+    <select id="etapa-posicion" name="despues_id" required>
+      <% etapas.filter(e => ['inicio', 'normal'].includes(e.clase)).forEach(e => { %>
+        <option value="<%= e.id %>"><%= e.nombre %></option>
+      <% }) %>
+    </select>
+  <% } else if (['inicio', 'normal'].includes(etapa.clase)) { %>
+    <label class="chk"><input type="checkbox" name="requiere_resultado" <%= etapa.reglas?.requiere_resultado ? 'checked' : '' %>>Requiere resultado «Apto»</label>
+    <label for="etapa-checklist">Verificaciones para avanzar (una por línea)</label>
+    <textarea id="etapa-checklist" name="checklist" rows="4"><%= (etapa.reglas?.checklist || []).join('\n') %></textarea>
+  <% } else { %><p class="sub">Esta etapa finaliza el recorrido.</p><% } %>
+  <p class="act">
+    <% if (enModal) { %><button type="button" class="btn" data-close>Cancelar</button>
+    <% } else { %><a href="<%= volver %>" class="btn">Cancelar</a><% } %>
+    <button class="btn p"><%= etapa ? 'Guardar cambios' : 'Agregar etapa' %></button>
+  </p>
+</form>

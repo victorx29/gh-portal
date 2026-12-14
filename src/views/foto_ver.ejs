@@ -1,0 +1,6 @@
+<div class="mh">
+  <h2>Foto de <%= nombre %></h2>
+  <% if (enModal) { %><button type="button" class="btn" data-close>Cerrar</button>
+  <% } else { %><a class="btn" href="/empleados/<%= id %>">Volver a la ficha</a><% } %>
+</div>
+<img class="foto-ampliada" src="/empleados/<%= id %>/foto" alt="Foto de perfil de <%= nombre %>">

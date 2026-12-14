@@ -1,9 +1,10 @@
 # ESTADO.md — actualizar en cada entrega
 
-Última revisión: 14-12-2026, contra el código 0.9.6.3 (migraciones 001–023).
+Última revisión: 14-12-2026, contra el código 0.9.6.4 (migraciones 001–023).
 
 ## Versión
-- **Preparada para pruebas:** 0.9.6.3. Correcciones de ponderación, entrevista, criterios y formularios. Ver UPDATE_0.9.6.3.md.
+- **Preparada para pruebas:** 0.9.6.4. Foto ampliada y configuración de pipelines. Ver UPDATE_0.9.6.4.md.
+- **Anterior:** 0.9.6.3. Correcciones de ponderación, entrevista, criterios y formularios. Ver UPDATE_0.9.6.3.md.
 - **Base:** 0.9.6.2. Requisiciones y ponderación de IA, formación, movilidad, tarjetas, mínimos, entrevistas y ficha con foto. Ver UPDATE_0.9.6.2.md.
 - **Base anterior:** 0.9.6.1, Elegibles, entrevistas, recordatorio de correo, favicon y acceso contextual a Conciliación. Incluye migración 022.
 - **Aprobada por Victor en pruebas:** 0.9.6, expediente documental de empleados.
