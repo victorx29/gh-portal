@@ -1,9 +1,10 @@
 # ESTADO.md — actualizar en cada entrega
 
-Última revisión: 15-12-2026, contra el código 0.9.7.5 (migraciones 001–029).
+Última revisión: 15-12-2026, contra el código 0.9.7.7 (migraciones 001–030).
 
 ## Versión
-- **Preparada para pruebas:** 0.9.7.5. Correo editable y WhatsApp opcional por etapa. Ver UPDATE_0.9.7.5.md.
+- **Preparada para pruebas:** 0.9.7.7. Postulados y confirmación de movimientos. Ver UPDATE_0.9.7.7.md.
+- **Anterior:** 0.9.7.5. Correo editable y WhatsApp opcional por etapa. Ver UPDATE_0.9.7.5.md.
 - **Anterior:** 0.9.7.4. Reglas por etapa, revisión de GH y recordatorios. Ver UPDATE_0.9.7.4.md.
 - **Anterior:** 0.9.7.3. Configuración corporativa de avisos. Ver UPDATE_0.9.7.3.md.
 - **Anterior:** 0.9.7.2. Notificaciones por empresa e invitación individual. Ver UPDATE_0.9.7.2.md.

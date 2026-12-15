@@ -24,7 +24,25 @@ r.post('/requisiciones/:id/candidatos', w(async (req, res) => {
   try { await S.crearCandidato(req.user, +req.params.id, req.body); flash(req, 'ok', 'Candidato agregado'); } catch (e) { if (!e.status || e.status >= 500) throw e; flash(req, 'err', e.message); }
   res.redirect('/requisiciones/' + req.params.id + '/seleccion');
 }));
-r.get('/candidaturas/:id', w(async (req, res) => modal(req, res, req.query.accion==='cerrar'?'cand_cierre':'cand_detalle', { title: 'Candidato', ...await S.detalle(req.user, +req.params.id) })));
+const MOV=require('../services/avisos_movimiento'), db=require('../db');
+r.get('/candidaturas/:id', w(async (req, res) => {
+  const datos=await S.detalle(req.user,+req.params.id);
+  const cerrar=req.query.accion==='cerrar';
+  const aviso=cerrar&&datos.activa?await MOV.vista({query:db.q},datos.ca.id,datos.cierre):null;
+  const comunicaciones=cerrar?[]:(await db.q(`select e.tipo,e.creado_en,e.enviado_en,e.cancelado_en,e.intentos,e.ultimo_error
+    from evento_outbox e left join aviso_tarea t on t.id::text=e.payload->>'tarea'
+    left join aviso_regla a on a.id=t.regla
+    where (t.entidad=$1 and a.tablero='seleccion' and a.destino='candidato' and e.tipo in ('aviso.etapa','aviso.whatsapp'))
+       or (e.tipo='aviso.invitacion' and e.payload->>'candidatura'=($1::int)::text)
+    order by e.id desc limit 20`,[datos.ca.id])).rows;
+  modal(req,res,cerrar?'cand_cierre':'cand_detalle',{title:'Candidato',...datos,aviso,comunicaciones});
+}));
+r.get('/candidaturas/:id(\\d+)/avanzar',w(async(req,res)=>{
+  const datos=await S.detalle(req.user,+req.params.id);
+  if(!datos.siguiente||datos.ca.req_estado!=='seleccion')throw E(409,'La candidatura ya no puede avanzar');
+  const aviso=await MOV.vista({query:db.q},datos.ca.id,datos.siguiente);
+  modal(req,res,'cand_avanzar',{title:'Confirmar avance',...datos,aviso,sinAnalisis:!await MOV.analizada({query:db.q},datos.ca.id)});
+}));
 r.post('/candidaturas/:id/registro', hacer((u, id, b) => S.registrar(u, id, b), 'Registro guardado'));
 r.post('/candidaturas/:id/avanzar', hacer((u, id,b) => S.avanzar(u, id,b.desde,b), 'Candidato avanzó de etapa'));
 r.post('/candidaturas/:id(\\d+)/campos', hacer((u, id, b) => S.guardarCampos(u, id, b), 'Datos del candidato guardados'));

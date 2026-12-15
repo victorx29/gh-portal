@@ -65,12 +65,63 @@
     const val = !f ? '' : f.type === 'checkbox' ? (f.checked ? f.value : '') : f.type === 'radio' ? (((el.closest('form') || scope).querySelector('[name="' + n + '"]:checked') || {}).value || '') : f.value;
     el.hidden = !f || !v.split('|').includes(val);
   });
+  function iniciarAvisoMovimiento(scope){
+    const panel=scope.querySelector('[data-aviso-mov]');
+    const elegir=panel?.querySelector('[data-aviso-elegir]');
+    if(!elegir)return;
+    const opciones=panel.querySelector('[data-aviso-opciones]');
+    const bloques=[...opciones.querySelectorAll('[data-aviso-regla]')];
+    const telefono=panel.querySelector('[data-falta-telefono]');
+    function ajustar(){
+      opciones.hidden=!elegir.checked;
+      const activos=new Set();
+      for(const bloque of bloques){
+        const canal=bloque.querySelector('[data-aviso-canal]');
+        canal.disabled=!elegir.checked;
+        const valor=elegir.checked?canal.value:'';
+        for(const k of ['correo','wa']){
+          const caja=bloque.querySelector('[data-aviso-'+k+']');
+          caja.hidden=!(valor==='ambos'||valor===(k==='wa'?'whatsapp':'correo'));
+          if(!caja.hidden)activos.add(k);
+          caja.querySelectorAll('input,textarea,select').forEach(input=>{input.disabled=caja.hidden;});
+        }
+      }
+      if(telefono){
+        telefono.hidden=!activos.has('wa');
+        const campo=telefono.querySelector('input');
+        campo.disabled=!activos.has('wa');
+        campo.required=activos.has('wa');
+      }
+      const boton=panel.querySelector('[data-aviso-confirmar]');
+      boton.disabled=elegir.checked&&!activos.size;
+      boton.textContent=panel.dataset.accion+(activos.size===2?' y notificar por ambos canales':activos.has('wa')?' y notificar por WhatsApp':activos.has('correo')?' y notificar por correo':' sin notificar');
+    }
+    for(const bloque of bloques){
+      const sede=bloque.querySelector('[data-cita-sede]');
+      sede.addEventListener('change',()=>{
+        const valores=sede.selectedOptions[0].dataset;
+        for(const campo of ['ubicacion','mapa','contacto'])bloque.querySelector('[data-cita="'+campo+'"]').value=valores[campo]||'';
+      });
+      bloque.querySelector('[data-cita-insertar]').addEventListener('click',()=>{
+        const texto=bloque.querySelector('[data-cita-texto]');
+        const lineas=new Set(texto.value.split('\n'));
+        const extras=[...bloque.querySelectorAll('[data-cita]')].filter(x=>x.value.trim())
+          .map(x=>x.dataset.etiqueta+': '+(x.type==='date'?x.value.split('-').reverse().join('/'):x.value.trim()))
+          .filter(linea=>!lineas.has(linea));
+        if(extras.length)texto.value=texto.value.trimEnd()+'\n\n'+extras.join('\n');
+      });
+    }
+    panel.addEventListener('change',ajustar);
+    ajustar();
+  }
+  iniciarAvisoMovimiento(d);
   async function abrir(url, target) {
     const t = setTimeout(() => cargando(true, 'Cargando…'), 300);   // si tarda, la «O» de carga
     try {
       const r = await fetch(url, { headers: { 'X-Modal': '1' }, credentials: 'same-origin' });
       if (!r.ok) { if (target === dlg) location.href = url; return; }
       target.innerHTML = await r.text();
+      iniciarAvisoMovimiento(target);
       const volverAviso=target.querySelector('[data-volver-aviso]');
       if(volverAviso)volverAviso.value=location.pathname+location.search;
       const panelWA=target.querySelector('[data-wa]');
@@ -101,6 +152,10 @@
           const tipo=form.elements.paso.value.split('|')[0], destino=form.elements.destino.value;
           const manual=form.elements.manual;
           form.querySelector('[data-wa-plantilla]').hidden=destino!=='candidato';
+          form.querySelector('[data-canal-aviso]').hidden=destino!=='candidato';
+          const exigeCorreo=destino!=='candidato'||['correo','ambos'].includes(form.elements.canal.value);
+          form.elements.asunto.required=exigeCorreo;
+          form.elements.mensaje.required=exigeCorreo;
           manual.disabled=destino==='candidato';
           if(manual.disabled)manual.checked=true;
           form.elements.correos.disabled=destino!=='correo';

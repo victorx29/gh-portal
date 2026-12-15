@@ -48,19 +48,19 @@ r.post(ruta,w(async(req,res)=>{
   res.redirect(ruta);
 }));
 r.get(invitacion,w(async(req,res)=>{
-  const a=await avisos.vista({query:q},+req.params.id);
-  modal(req,res,'aviso_invitar',{title:'Invitación a entrevista',a,id:req.params.id,preview:avisos.firma(a),desde:req.query.desde||''});
-}));
-r.post(invitacion,w(async(req,res)=>{
-  if(req.body.notificar!=='on')throw E(400,'Confirma el envío');
   const id=+req.params.id;
-  const reqId=await tx(async c=>{
-    const x=(await c.query('select requisicion_id from candidatura where id=$1 for update',[id])).rows[0];
-    if(!x)throw E(404,'Candidatura no encontrada');
-    await avisos.invitar(c,id,req.user,req.body);
-    return x.requisicion_id;
-  });
-  flash(req,'ok','Invitación registrada para n8n');
-  res.redirect('/requisiciones/'+reqId+'/seleccion');
+  if(req.query.desde)return res.redirect('/candidaturas/'+id+'/avanzar');
+  const {rows}=await q(`select t.id,t.vence<=now() vencida,t.estado from aviso_tarea t
+    join aviso_regla a on a.id=t.regla and a.version=t.version and a.activa
+    join candidatura ca on ca.id=t.entidad and ca.requisicion_id=t.req and ca.etapa=a.etapa
+    left join aviso_whatsapp wa on wa.tarea=t.id
+    where ca.id=$1 and a.tablero='seleccion' and a.destino='candidato' and a.canal<>'ninguno'
+      and (t.estado='pendiente' and (a.canal<>'whatsapp' or wa.estado is distinct from 'encolado')
+        or t.estado in ('encolado','enviado') and a.canal='ambos' and wa.estado is distinct from 'encolado')
+    order by t.vence,t.id limit 1`,[id]);
+  if(rows[0]?.vencida)return res.redirect(ruta+'/etapas/'+rows[0].id);
+  modal(req,res,'aviso_sin_regla',{title:'Notificar al candidato',
+    mensaje:rows.length?'El aviso de esta etapa aparecerá al vencer su plazo.':'No hay un aviso pendiente para el candidato en esta etapa.'});
 }));
+r.post(invitacion,(req,res,next)=>next(E(409,'Abre Notificar al candidato para cargar la regla de la etapa.')));
 module.exports=r;

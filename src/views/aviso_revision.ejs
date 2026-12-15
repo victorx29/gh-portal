@@ -21,6 +21,7 @@
 <div class="caja-b" data-wa>
 <p>Destino · <strong><%= wa.telefono || 'Sin número válido o sin autorización de contacto' %></strong></p>
 <input type="hidden" name="whatsapp_telefono" value="<%= wa.telefono %>">
+<% if(!wa.telefono&&wa.autorizado){ %><label>Teléfono del candidato<input type="tel" name="telefono_candidato" maxlength="40"></label><% } %>
 <input type="hidden" data-wa-base value="<%= wa.base %>">
 <div class="g2">
 <label>Sede<select data-wa-sede><option value="">Selecciona una sede</option>
@@ -37,11 +38,11 @@
 <label>Mensaje de WhatsApp<textarea name="whatsapp_texto" rows="7" maxlength="4000"><%= wa.texto %></textarea></label>
 <% if(correo){ %><label>Al confirmar el correo<select name="accion_whatsapp">
 <option value="">Solo enviar correo</option><option value="borrador">Guardar WhatsApp como borrador</option>
-<% if(wa.telefono){ %><option value="enviar">Enviar también por WhatsApp</option><% } %>
+<% if(wa.autorizado){ %><option value="enviar">Enviar también por WhatsApp</option><% } %>
 </select></label><% } %>
 <div class="act">
 <button name="decision" value="guardar_whatsapp" class="btn">Guardar solo WhatsApp como borrador</button>
-<% if(wa.telefono){ %><button name="decision" value="enviar_whatsapp" class="btn p">Confirmar solo WhatsApp</button><% } %>
+<% if(wa.autorizado){ %><button name="decision" value="enviar_whatsapp" class="btn p">Confirmar solo WhatsApp</button><% } %>
 </div>
 </div>
 </details>

@@ -1,7 +1,7 @@
 <% const fd = s => !s ? '—' : s instanceof Date ? s.toLocaleDateString('es-VE') : String(s).slice(0, 10).split('-').reverse().join('/'); %>
 <div class="mh"><div><h2><%= ca.nombre %></h2><p class="sub"><b><%= ca.cand_codigo %></b> · <%= ca.cargo %> · <span class="chip"><%= et ? et.nombre : ca.etapa %></span><% if (ca.nombre_provisional) { %> <span class="chip w">Nombre provisional</span><% } %></p></div><button type="button" class="btn" data-close>Cerrar</button></div>
 <% const al = ca.alertas || [], pendAl = al.length && !ca.alertas_revisadas_en; %>
-<p class="act"><% if(user.prep?.includes("ver") && user.prep.includes("gh") && user.roles.some(r=>["gh","superadmin"].includes(r.rol)) && ca.etapa!=="rechazado"){ %><a class="btn s" data-modal2 href="/preparacion/confirmar/<%= ca.id %>">Confirmar para preparación de ingreso</a><% } %><a href="/candidaturas/<%= ca.id %>/evaluaciones" data-modal2 class="btn">Historial de selección</a>
+<p class="act"><% if(user.prep?.includes("ver") && user.prep.includes("gh") && user.roles.some(r=>["gh","superadmin"].includes(r.rol)) && ca.etapa!=="rechazado"){ %><a class="btn s" data-modal2 href="/preparacion/confirmar/<%= ca.id %>">Activar ingreso</a><% } %><a href="/candidaturas/<%= ca.id %>/evaluaciones" data-modal2 class="btn">Historial de selección</a>
 <% if (['entrevista_tecnica','psicotecnico'].includes(ca.etapa)) { %><a href="/candidaturas/<%= ca.id %>/evaluaciones/<%= ca.etapa %>" data-modal2 class="btn s">Evaluar y descargar formato</a><% } %></p>
 <section class="caja"><div class="caja-h"><h3>Datos del candidato</h3></div><div class="caja-b">
 <table class="kv"><tr><th>Correo</th><td><%= ca.email || '—' %></td></tr><tr><th>Teléfono</th><td><%= ca.telefono || '—' %></td></tr><tr><th>Cédula</th><td><%= ca.cedula || '—' %></td></tr>
@@ -77,12 +77,16 @@
 <%- include('partials/cierre_elegible',{motivos:motivosCierre,p:'no-ingreso'}) %><p class="act"><button class="btn d">Registrar</button></p></form></details>
 <% } else if (ingreso.estado === 'activo') { %><p>Ingresó el <b><%= fd(ingreso.fecha_ingreso) %></b><%= ingreso.plaza_codigo ? ' en la plaza ' + ingreso.plaza_codigo : '' %>. Confirmó: <%= ingreso.confirmado_por_nombre || '—' %>.</p>
 <% } else { %><p class="mu">Ingreso cerrado (<%= ingreso.estado === 'no_ingreso' ? 'no se presentó' : ingreso.estado %>)<%= ingreso.motivo_cierre ? ': ' + ingreso.motivo_cierre : '' %>.</p><% } %></div></section><% } %>
+<% if(comunicaciones.length){ %>
+<section class="caja"><div class="caja-h"><h3>Comunicaciones</h3></div><div class="caja-b"><ul>
+<% for(const e of comunicaciones){ %><li><%= fd(e.creado_en) %> · <%= e.tipo==='aviso.whatsapp'?'WhatsApp':'Correo' %> · <%= e.cancelado_en?'Cancelado':e.enviado_en?'Recibido por n8n':e.intentos>=10?'Falló':e.ultimo_error?'En reintento':'En espera' %></li><% } %>
+</ul></div></section><% } %>
 <% if (activa) { %>
 <%- include('partials/registro', { action: '/candidaturas/' + ca.id + '/registro', reg: registro, et: et, reqId: ca.requisicion_id }) %>
 <section class="caja decide"><div class="caja-h"><h3>Decisión sobre la candidatura</h3></div><div class="caja-b">
 <% if (siguiente && bloqueos.length) { %><div class="flash err" role="alert"><b>No puede avanzar todavía</b><ul><% bloqueos.forEach(b => { %><li><%= b %></li><% }) %></ul></div><% } %>
-<p class="act"><a class="btn" data-modal2 href="/candidaturas/<%= ca.id %>/invitar">Notificar al candidato</a></p>
-<div class="acciones-decision"><% if (siguiente?.clave==='entrevista_tecnica') { %><a class="btn p" data-modal2 href="/candidaturas/<%= ca.id %>/invitar?desde=<%= encodeURIComponent(ca.etapa) %>">Avanzar a <%= siguiente.nombre %></a><% }else if (siguiente) { %><form method="post" action="/candidaturas/<%= ca.id %>/avanzar" class="act" data-confirm="¿Pasar a <%= siguiente.nombre %>?" data-ok="Continuar"><input type="hidden" name="desde" value="<%= ca.etapa %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="req" value="<%= ca.requisicion_id %>"><button class="btn p">Avanzar a <%= siguiente.nombre %></button></form><% } %>
+<div class="acciones-decision"><% if(siguiente){ %><a class="btn p" data-modal2 href="/candidaturas/<%= ca.id %>/avanzar">Avanzar a <%= siguiente.nombre %></a><% } %>
+<a class="btn" data-modal2 href="/candidaturas/<%= ca.id %>/invitar">Notificar al candidato</a>
 <a class="btn d" href="/candidaturas/<%= ca.id %>?accion=cerrar" data-modal2>Rechazar candidatura</a></div>
 </div></section>
 <% } else if (!ingreso) { %><p class="empty">Esta candidatura está cerrada.</p>

@@ -26,19 +26,23 @@ async function guardar(u,b){
     throw E(400,'Revisa la etapa y el destinatario');
   if(destino==='candidato'&&tablero!=='seleccion')throw E(400,'El candidato solo recibe mensajes desde Selección');
   if(destino==='correo'&&(!correos.length||!correos.every(valido)))throw E(400,'Indica correos internos válidos');
-  if(!Number.isInteger(dias)||dias<0||dias>365||!asunto||!mensaje||asunto.length>160||/[\r\n]/.test(asunto)||mensaje.length>2500)
+  if(!Number.isInteger(dias)||dias<0||dias>365||asunto.length>160||/[\r\n]/.test(asunto)||mensaje.length>2500)
     throw E(400,'Revisa el plazo, asunto y mensaje');
   const permitidos=campos(destino,tablero);
   const resto=(asunto+mensaje).replace(/\{(\w+)\}/g,(m,k)=>permitidos.includes(k)?'':m);
   if(/[{}]/.test(resto))throw E(400,'Campos permitidos para este destinatario: '+permitidos.join(', '));
   const whatsapp=destino==='candidato'?String(b.whatsapp||'').trim():'';
   if(whatsapp.length>3000||/[{}]/.test(whatsapp.replace(/\{(cargo|empresa|etapa|nombre_candidato)\}/g,'')))throw E(400,'Revisa la plantilla de WhatsApp y sus variables');
+  const canal=destino==='candidato'?(b.canal||(whatsapp?'ambos':'correo')):'correo';
+  if(!['correo','whatsapp','ambos','ninguno'].includes(canal)||['whatsapp','ambos'].includes(canal)&&!whatsapp)
+    throw E(400,'Configura el canal y la plantilla de WhatsApp');
+  if(['correo','ambos'].includes(canal)&&(!asunto||!mensaje))throw E(400,'Completa el asunto y el mensaje del correo');
   const manual=destino==='candidato'||b.manual==='on';
-  const valores=[tablero,etapa,destino,correos,dias,manual,asunto,mensaje,b.activa==='on',whatsapp];
+  const valores=[tablero,etapa,destino,correos,dias,manual,asunto,mensaje,b.activa==='on',whatsapp,canal];
   await tx(async c=>{
     const sql=b.id?`update aviso_regla set tablero=$1,etapa=$2,destino=$3,correos=$4,dias=$5,manual=$6,asunto=$7,mensaje=$8,activa=$9,
-      whatsapp=$10,version=version+1 where id=$11 and version=$12 returning id`:
-      'insert into aviso_regla(tablero,etapa,destino,correos,dias,manual,asunto,mensaje,activa,whatsapp) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id';
+      whatsapp=$10,canal=$11,version=version+1 where id=$12 and version=$13 returning id`:
+      'insert into aviso_regla(tablero,etapa,destino,correos,dias,manual,asunto,mensaje,activa,whatsapp,canal) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id';
     if(b.id)valores.push(b.id,b.version);
     const regla=(await c.query(sql,valores)).rows[0];
     if(!regla)throw E(409,'La regla cambió. Abre la versión actual.');
@@ -47,7 +51,7 @@ async function guardar(u,b){
   });
 }
 async function preparar(c,id){
-  const x=(await c.query(`select t.id,t.entidad,t.req,t.version,t.estado,t.correo_editado,t.vence<=now() vencida,a.tablero,a.etapa clave,a.destino,a.correos,a.asunto,a.mensaje,a.manual,a.dias,
+  const x=(await c.query(`select t.id,t.entidad,t.req,t.version,t.estado,t.correo_editado,t.vence<=now() vencida,a.tablero,a.etapa clave,a.destino,a.correos,a.canal,a.asunto,a.mensaje,a.manual,a.dias,
     r.codigo requisicion,r.estado situacion,r.empresa_id,coalesce(e.razon_social,e.nombre) empresa,f.nombre cargo,
     u.nombre solicitante,case when u.activo then u.email end solicitante_email,g.gh,g.compras,g.tecnologia
     from aviso_tarea t join aviso_regla a on a.id=t.regla and a.version=t.version and a.activa
@@ -78,7 +82,7 @@ async function preparar(c,id){
     if(!k||k.cerrado||x.situacion!=='seleccion')return null;
     x.nombre_candidato=k.nombre;
     if(x.destino==='candidato'){
-      if(!k.consentimiento_en||k.bloqueado||k.nombre_provisional||!valido(k.email))return null;
+      if(!k.consentimiento_en||k.bloqueado||k.nombre_provisional||!['correo','ambos'].includes(x.canal))return null;
       x.candidato=[k.email];
     }
     if(x.destino==='gh')ruta='/candidaturas/'+x.entidad+'/evaluaciones';
@@ -122,6 +126,6 @@ async function ciclo(){
 }
 async function pendientes(){
   return (await q(`select t.id,r.codigo,a.asunto,a.dias,t.vence from aviso_tarea t join aviso_regla a on a.id=t.regla and a.version=t.version
-    join requisicion r on r.id=t.req where t.estado='pendiente' and a.manual and t.vence<=now() and a.activa order by t.id desc`)).rows;
+    join requisicion r on r.id=t.req where t.estado='pendiente' and a.manual and t.recordar and t.vence<=now() and a.activa and a.canal<>'ninguno' order by t.id desc`)).rows;
 }
 module.exports={tableros,destinos,opciones,campos,guardar,preparar,procesar,ciclo,pendientes};

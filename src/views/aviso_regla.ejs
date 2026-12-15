@@ -12,9 +12,12 @@
 </div>
 <p class="sub">Usa 0 para avisar al entrar. Con 1 a 365 días se genera un aviso al cumplir el plazo si la tarjeta continúa en la etapa.</p>
 <p class="sub">Revisa los avisos generales activos antes de agregar una regla. Si ambas configuraciones coinciden, pueden llegar dos mensajes al mismo destinatario.</p>
-<label>Asunto<input name="asunto" required maxlength="160" value="<%= regla.asunto %>"></label>
-<label>Mensaje<textarea name="mensaje" rows="5" required maxlength="2500"><%= regla.mensaje %></textarea></label>
+<label>Asunto<input name="asunto" maxlength="160" value="<%= regla.asunto %>"></label>
+<label>Mensaje<textarea name="mensaje" rows="5" maxlength="2500"><%= regla.mensaje %></textarea></label>
 <p class="sub" data-campos-aviso></p>
+<label data-canal-aviso <%= regla.destino==='candidato'?'':'hidden' %>>Canal del candidato
+<select name="canal"><% for(const [k,n] of Object.entries({correo:'Solo correo',whatsapp:'Solo WhatsApp',ambos:'Correo y WhatsApp',ninguno:'Sin notificación'})){ %>
+<option value="<%= k %>" <%= regla.canal===k?'selected':'' %>><%= n %></option><% } %></select></label>
 <label data-wa-plantilla <%= regla.destino==='candidato'?'':'hidden' %>>Plantilla opcional de WhatsApp
 <textarea name="whatsapp" rows="5" maxlength="3000"><%= regla.whatsapp %></textarea>
 <small>Para candidatos de Selección. Puedes usar {nombre_candidato}, {cargo}, {empresa} y {etapa}.</small>

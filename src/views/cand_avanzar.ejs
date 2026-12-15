@@ -1,0 +1,10 @@
+<div class="mh"><h2>Avanzar a <%= siguiente.nombre %></h2><button type="button" class="btn" data-close>Cancelar</button></div>
+<div class="caja-b">
+<p><strong><%= ca.nombre %></strong> · <%= et.nombre %> → <%= siguiente.nombre %></p>
+<% if(bloqueos.length){ %><ul class="flash err"><% for(const b of bloqueos){ %><li><%= b %></li><% } %></ul><% }else{ %>
+<form action="/candidaturas/<%= ca.id %>/avanzar" method="post">
+<input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="req" value="<%= ca.requisicion_id %>">
+<input type="hidden" name="desde" value="<%= ca.etapa %>"><input type="hidden" name="hasta" value="<%= siguiente.clave %>">
+<% if(sinAnalisis){ %><label class="chk"><input type="checkbox" name="sin_analisis" required>Confirmo que avanzo sin análisis de IA registrado</label><% } %>
+<%- include('partials/aviso_movimiento',{aviso,accion:'Avanzar'}) %>
+</form><% } %></div>

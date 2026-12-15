@@ -1,0 +1,38 @@
+<div data-aviso-mov data-accion="<%= accion %>">
+<% if(aviso.reglas.length && aviso.permitido){ %>
+<label class="chk"><input type="checkbox" name="notificar_etapa" data-aviso-elegir>¿Quieres notificar al candidato?</label>
+<div data-aviso-opciones hidden>
+<% for(const regla of aviso.reglas){ const p='aviso_'+regla.id+'_'; %>
+<section class="caja caja-b" data-aviso-regla>
+<input type="hidden" name="<%= p %>firma" value="<%= regla.firma %>">
+<label>Canal<select name="<%= p %>canal" data-aviso-canal>
+<option value="">Omitir este aviso</option>
+<% if(regla.canal!=='whatsapp' && aviso.email){ %><option value="correo">Correo</option><% } %>
+<% if(regla.canal!=='correo' && aviso.email){ %><option value="whatsapp">WhatsApp</option><% } %>
+<% if(regla.canal==='ambos' && aviso.email){ %><option value="ambos">Correo y WhatsApp</option><% } %>
+</select></label>
+<% if(!aviso.email){ %><p class="sub">Completa el correo en la ficha para habilitar el envío.</p><% } %>
+<div data-aviso-correo hidden>
+<p>Para · <%= aviso.email %></p>
+<label>Asunto<input name="<%= p %>asunto" maxlength="160" value="<%= regla.asunto %>"></label>
+<label>Mensaje de correo<textarea name="<%= p %>correo" rows="4" maxlength="4000"><%= regla.correo %></textarea></label>
+</div>
+<div data-aviso-wa hidden>
+<p>WhatsApp · <%= aviso.telefono || 'Sin teléfono válido en la ficha' %></p>
+<label>Sede<select data-cita-sede><option value="">Seleccionar sede</option>
+<% for(const s of aviso.sedes){ %><option data-ubicacion="<%= s.direccion %>" data-mapa="<%= s.enlace %>" data-contacto="<%= s.contacto %>"><%= s.nombre %></option><% } %>
+</select></label>
+<div class="g2">
+<% for(const [k,n,t] of [['fecha','Fecha','date'],['hora','Hora de Caracas','time'],['ubicacion','Ubicación','text'],['mapa','Mapa','url'],['reunion','Enlace de reunión','url'],['contacto','Persona de contacto','text']]){ %>
+<label><%= n %><input type="<%= t %>" maxlength="500" name="<%= p+k %>" data-cita="<%= k %>" data-etiqueta="<%= n %>"></label><% } %>
+</div>
+<button type="button" class="btn s" data-cita-insertar>Agregar datos al mensaje</button>
+<label>Mensaje de WhatsApp<textarea name="<%= p %>whatsapp" data-cita-texto rows="5" maxlength="4000"><%= regla.whatsapp %></textarea></label>
+</div>
+</section>
+<% } %>
+<% if(!aviso.telefono){ %><label data-falta-telefono hidden>Teléfono del candidato<input type="tel" name="telefono_candidato" maxlength="40" placeholder="Ej. 0414 555 0100"></label><% } %>
+</div>
+<% }else{ %><p class="sub"><%= aviso.reglas.length?'Revisa el consentimiento y los datos de la ficha antes de notificar.':'Esta etapa no tiene aviso inmediato al candidato.' %></p><% } %>
+<div class="act"><button type="button" class="btn" data-close>Cancelar</button><button class="btn <%= accion==='Cerrar'?'d':'p' %>" data-aviso-confirmar><%= accion %> sin notificar</button></div>
+</div>

@@ -58,7 +58,7 @@ async function agregar(pid, nombre, despuesId) {
 async function editar(id, b) {
   const nombre = String(b.nombre || '').trim(); if (!nombre) throw E(400, 'El nombre es obligatorio');
   const reglas = { requiere_resultado: b.requiere_resultado === 'on', checklist: String(b.checklist || '').split('\n').map(s => s.trim()).filter(Boolean) };
-  await q('update etapa set nombre=$2, reglas=$3 where id=$1', [id, nombre, reglas]);
+  await q("update etapa set nombre=case when clave='postulados' then nombre else $2 end, reglas=$3 where id=$1", [id, nombre, reglas]);
 }
 async function mover(id, dir) {
   return tx(async c => {
