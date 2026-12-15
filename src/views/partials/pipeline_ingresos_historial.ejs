@@ -1,0 +1,13 @@
+<section class="caja">
+<div class="caja-h"><h2>Ingresos confirmados</h2></div>
+<% if(!historial.length){ %><div class="caja-b"><p class="empty">Sin ingresos confirmados para esta vista.</p></div><% }else{ %>
+<div class="tw"><table>
+<thead><tr><th>Requisición</th><th>Cargo</th><th>Empresa</th><th>Cupos confirmados</th><th>Último ingreso real</th></tr></thead>
+<tbody><% for(const x of historial){ %><tr>
+<td><a href="/requisiciones/<%= x.id %>" data-modal><%= x.codigo %></a></td>
+<td><%= x.cargo %></td><td><%= x.empresa %></td>
+<td><%= x.confirmados %> de <%= x.plazas %></td>
+<td><%= x.ultimoIngreso?fd(x.ultimoIngreso):'—' %></td>
+</tr><% } %></tbody>
+</table></div><% } %>
+</section>
