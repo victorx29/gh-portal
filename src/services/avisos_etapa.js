@@ -31,12 +31,14 @@ async function guardar(u,b){
   const permitidos=campos(destino,tablero);
   const resto=(asunto+mensaje).replace(/\{(\w+)\}/g,(m,k)=>permitidos.includes(k)?'':m);
   if(/[{}]/.test(resto))throw E(400,'Campos permitidos para este destinatario: '+permitidos.join(', '));
+  const whatsapp=destino==='candidato'?String(b.whatsapp||'').trim():'';
+  if(whatsapp.length>3000||/[{}]/.test(whatsapp.replace(/\{(cargo|empresa|etapa|nombre_candidato)\}/g,'')))throw E(400,'Revisa la plantilla de WhatsApp y sus variables');
   const manual=destino==='candidato'||b.manual==='on';
-  const valores=[tablero,etapa,destino,correos,dias,manual,asunto,mensaje,b.activa==='on'];
+  const valores=[tablero,etapa,destino,correos,dias,manual,asunto,mensaje,b.activa==='on',whatsapp];
   await tx(async c=>{
     const sql=b.id?`update aviso_regla set tablero=$1,etapa=$2,destino=$3,correos=$4,dias=$5,manual=$6,asunto=$7,mensaje=$8,activa=$9,
-      version=version+1 where id=$10 and version=$11 returning id`:
-      'insert into aviso_regla(tablero,etapa,destino,correos,dias,manual,asunto,mensaje,activa) values($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id';
+      whatsapp=$10,version=version+1 where id=$11 and version=$12 returning id`:
+      'insert into aviso_regla(tablero,etapa,destino,correos,dias,manual,asunto,mensaje,activa,whatsapp) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id';
     if(b.id)valores.push(b.id,b.version);
     const regla=(await c.query(sql,valores)).rows[0];
     if(!regla)throw E(409,'La regla cambió. Abre la versión actual.');
@@ -45,7 +47,7 @@ async function guardar(u,b){
   });
 }
 async function preparar(c,id){
-  const x=(await c.query(`select t.id,t.entidad,t.req,t.version,t.estado,t.vence<=now() vencida,a.tablero,a.etapa clave,a.destino,a.correos,a.asunto,a.mensaje,a.manual,a.dias,
+  const x=(await c.query(`select t.id,t.entidad,t.req,t.version,t.estado,t.correo_editado,t.vence<=now() vencida,a.tablero,a.etapa clave,a.destino,a.correos,a.asunto,a.mensaje,a.manual,a.dias,
     r.codigo requisicion,r.estado situacion,r.empresa_id,coalesce(e.razon_social,e.nombre) empresa,f.nombre cargo,
     u.nombre solicitante,case when u.activo then u.email end solicitante_email,g.gh,g.compras,g.tecnologia
     from aviso_tarea t join aviso_regla a on a.id=t.regla and a.version=t.version and a.activa
@@ -89,7 +91,7 @@ async function preparar(c,id){
   const datos={para:para.filter(valido),asunto:render(x.asunto).replace(/[\r\n]/g,' '),texto:render(x.mensaje)};
   if(x.destino!=='candidato')datos.url=x.enlace_portal;
   const firma=require('crypto').createHash('sha256').update(JSON.stringify(datos)).digest('hex');
-  return {datos,firma,manual:x.manual,estado:x.estado,codigo:x.requisicion,etapa:x.etapa,destino:x.destino};
+  return {datos,firma,correoEditado:x.correo_editado,manual:x.manual,estado:x.estado,codigo:x.requisicion,etapa:x.etapa,destino:x.destino};
 }
 async function procesar(c,id,u,b){
   const tarea=(await c.query("select id from aviso_tarea where id=$1 and estado='pendiente' and vence<=now() for update",[id])).rows[0];
@@ -100,6 +102,12 @@ async function procesar(c,id,u,b){
   if(u&&(!['enviar','omitir'].includes(b.decision)||(!info&&b.decision==='enviar')))throw E(409,'Revisa el aviso antes de continuar');
   if(enviar&&!info.datos.para.length&&u)throw E(400,'Falta un destinatario válido');
   if(enviar&&u&&b.firma!==info.firma)throw E(409,'El mensaje cambió. Revisa la vista previa.');
+  if(enviar&&u&&info.destino==='candidato'&&Object.hasOwn(b,'correo_texto')){
+    const asunto=String(b.correo_asunto||''),texto=String(b.correo_texto||'');
+    if(!asunto.trim()||asunto.length>160||/[\r\n]/.test(asunto)||!texto.trim()||texto.length>4000)
+      throw E(400,'Revisa el asunto y el mensaje del correo');
+    await c.query('update aviso_tarea set correo_editado=$2 where id=$1',[id,{asunto,texto}]);
+  }
   if(enviar){
     await c.query("insert into evento_outbox(tipo,payload) values('aviso.etapa',$1)",[{tarea:id,codigo:info.codigo,firma:info.firma}]);
   }

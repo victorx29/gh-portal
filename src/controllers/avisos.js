@@ -16,7 +16,9 @@ r.get(ruta,w(async(req,res)=>{
   const opciones=await etapas.opciones();
   const etapaReglas=(await q('select * from aviso_regla order by tablero,etapa,id')).rows;
   for(const a of etapaReglas)a.nombre=opciones.find(x=>x.tablero===a.tablero&&x.clave===a.etapa)?.nombre||a.etapa;
-  res.render('avisos',{etapaReglas,nombres:etapas.tableros,destinatarios:etapas.destinos,porRevisar:await etapas.pendientes(),title:'Notificaciones',nav:'config',sub:'avisos',anteriores,registro,
+  const {rows:borradoresWhatsApp}=await require('../services/avisos_whatsapp').borradores();
+  const {rows:sedesAviso}=await q('select * from aviso_sede order by nombre');
+  res.render('avisos',{borradoresWhatsApp,sedesAviso,etapaReglas,nombres:etapas.tableros,destinatarios:etapas.destinos,porRevisar:await etapas.pendientes(),title:'Notificaciones',nav:'config',sub:'avisos',anteriores,registro,
     eventos:avisos.eventos,reglas,conectado:!!(process.env.N8N_WEBHOOK_AVISOS_URL && process.env.N8N_API_KEY)});
 }));
 function correos(s){

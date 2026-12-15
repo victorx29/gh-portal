@@ -1,0 +1,9 @@
+<div class="mh"><h2><%= title %></h2><button class="btn" data-close>Cerrar</button></div>
+<form method="post" action="/config/notificaciones/etapas/sede">
+<input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="id" value="<%= sede.id %>">
+<label>Nombre de la sede<input name="nombre" required maxlength="100" value="<%= sede.nombre %>"></label>
+<label>Dirección<input name="direccion" maxlength="400" value="<%= sede.direccion %>"></label>
+<label>Enlace del mapa<input name="enlace" type="url" maxlength="500" value="<%= sede.enlace %>"></label>
+<label>Persona de contacto<input name="contacto" maxlength="150" value="<%= sede.contacto %>"></label>
+<div class="act"><button type="button" class="btn" data-close>Cancelar</button><button class="btn p">Guardar sede</button></div>
+</form>

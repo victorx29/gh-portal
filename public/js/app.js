@@ -73,12 +73,34 @@
       target.innerHTML = await r.text();
       const volverAviso=target.querySelector('[data-volver-aviso]');
       if(volverAviso)volverAviso.value=location.pathname+location.search;
+      const panelWA=target.querySelector('[data-wa]');
+      if(panelWA){
+        const campo=k=>panelWA.querySelector('[data-wa-dato="'+k+'"]');
+        const sede=panelWA.querySelector('[data-wa-sede]');
+        sede.addEventListener('change',()=>{
+          const datos=sede.selectedOptions[0].dataset;
+          campo('Ubicación').value=datos.direccion||'';
+          campo('Mapa').value=datos.enlace||'';
+          campo('Contacto').value=datos.contacto||'';
+        });
+        panelWA.querySelector('[data-wa-insertar]').addEventListener('click',()=>{
+          const texto=panelWA.querySelector('[name=whatsapp_texto]');
+          const datos=Array.from(panelWA.querySelectorAll('[data-wa-dato]')).filter(x=>x.value.trim())
+            .map(x=>x.dataset.waDato+': '+(x.type==='date'?x.value.split('-').reverse().join('/'):x.value.trim()));
+          if(!datos.length)return;
+          const lineas=new Set(texto.value.split('\n'));
+          const nuevas=datos.filter(linea=>!lineas.has(linea));
+          if(nuevas.length)texto.value=(texto.value.trimEnd()+'\n\n'+nuevas.join('\n')).trim();
+          texto.focus();
+        });
+      }
       const ayudaAviso=target.querySelector('[data-campos-aviso]');
       if(ayudaAviso){
         const form=ayudaAviso.closest('form');
         function ajustarAviso(){
           const tipo=form.elements.paso.value.split('|')[0], destino=form.elements.destino.value;
           const manual=form.elements.manual;
+          form.querySelector('[data-wa-plantilla]').hidden=destino!=='candidato';
           manual.disabled=destino==='candidato';
           if(manual.disabled)manual.checked=true;
           form.elements.correos.disabled=destino!=='correo';

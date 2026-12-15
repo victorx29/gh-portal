@@ -15,6 +15,10 @@
 <label>Asunto<input name="asunto" required maxlength="160" value="<%= regla.asunto %>"></label>
 <label>Mensaje<textarea name="mensaje" rows="5" required maxlength="2500"><%= regla.mensaje %></textarea></label>
 <p class="sub" data-campos-aviso></p>
+<label data-wa-plantilla <%= regla.destino==='candidato'?'':'hidden' %>>Plantilla opcional de WhatsApp
+<textarea name="whatsapp" rows="5" maxlength="3000"><%= regla.whatsapp %></textarea>
+<small>Para candidatos de Selección. Puedes usar {nombre_candidato}, {cargo}, {empresa} y {etapa}.</small>
+</label>
 <label class="chk"><input type="checkbox" name="manual" <%= regla.manual?'checked':'' %>>Solicitar confirmación de GH antes de enviar</label>
 <label class="chk"><input type="checkbox" name="activa" <%= regla.activa?'checked':'' %>>Regla activa</label>
 <p class="sub">Editar una regla cancela sus avisos pendientes. Los cambios aplican a las próximas entradas.</p>
