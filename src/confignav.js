@@ -10,6 +10,7 @@ module.exports = [
     ['campos', '/config/campos', 'Campos personalizados', 'mas', 'Datos adicionales del candidato y del empleado que define GH', 'gh'],
     ['expediente', '/config/expediente', 'Expediente documental', 'cargo', 'Categorías, límite por archivo y destinatarios de vencimientos', 'gh']] },
   { sec: 'Procesos', items: [
+    ['avisos','/config/notificaciones','Notificaciones','config','Eventos, destinatarios por empresa e invitaciones','gh'],
     ['pipelines', '/config/pipelines', 'Pipelines', 'flujo', 'Columnas y validaciones de cada tablero, por empresa', 'gh'],
     ['cargos', '/perfiles', 'Gestión de cargos', 'cargo', 'Perfiles y cargos que usan las requisiciones', 'gh'],
     ['ia', '/config/ia', 'Análisis de CV con IA', 'flujo', 'Pesos de la rúbrica con la que la IA compara el CV con el perfil', 'gh'],

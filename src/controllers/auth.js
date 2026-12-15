@@ -14,10 +14,11 @@ r.post('/login', w(async (req, res, next) => {
   const ok = u && u.activo && await bcrypt.compare(String(req.body.password || ''), u.pass_hash);
   if (!ok) { n.c++; intentos.set(k, n); return fallo(401, 'Credenciales inválidas'); }
   intentos.delete(k);
+  const destino=req.session.avisoDestino||'/pipeline';
   req.session.regenerate(e => {
     if (e) return next(e);
     req.session.uid = u.id;
-    req.session.save(err => err ? next(err) : json ? res.json({ destino: '/pipeline' }) : res.redirect('/pipeline'));
+    req.session.save(err => err ? next(err) : json ? res.json({ destino }) : res.redirect(destino));
   });
 }));
 r.post('/logout', (req, res) => req.session.destroy(() => res.redirect('/login')));

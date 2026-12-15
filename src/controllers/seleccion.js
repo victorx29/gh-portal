@@ -26,7 +26,7 @@ r.post('/requisiciones/:id/candidatos', w(async (req, res) => {
 }));
 r.get('/candidaturas/:id', w(async (req, res) => modal(req, res, req.query.accion==='cerrar'?'cand_cierre':'cand_detalle', { title: 'Candidato', ...await S.detalle(req.user, +req.params.id) })));
 r.post('/candidaturas/:id/registro', hacer((u, id, b) => S.registrar(u, id, b), 'Registro guardado'));
-r.post('/candidaturas/:id/avanzar', hacer((u, id,b) => S.avanzar(u, id,b.desde), 'Candidato avanzó de etapa'));
+r.post('/candidaturas/:id/avanzar', hacer((u, id,b) => S.avanzar(u, id,b.desde,b), 'Candidato avanzó de etapa'));
 r.post('/candidaturas/:id(\\d+)/campos', hacer((u, id, b) => S.guardarCampos(u, id, b), 'Datos del candidato guardados'));
 r.post('/candidaturas/:id/rechazar', hacer((u, id, b) => S.rechazar(u, id, b), 'Candidatura cerrada'));
 r.post('/candidaturas/:id/clasificar', hacer((u, id, b) => S.rechazar(u, id, b, true), 'Cierre histórico clasificado'));

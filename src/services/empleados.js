@@ -81,6 +81,7 @@ async function confirmarIngreso(u, relId, b) {
     await FI.guardarC(c, rl.trabajador_id, relId, datos, FI.leerCampos(defs, b, tr.campos, true));
     await hist(c, u, relId, 'ingreso', { fecha_ingreso: fecha, plaza: z && z.codigo });
     await cerrarRequisicion(c,u,rl.requisicion_id);
+    await require('./avisos').porCandidato(c,rl.candidatura_id,'ingreso');
     // Aviso para TI y GH (equipos, accesos, correo): sin datos personales sensibles
     const t = (await c.query('select nombres, apellidos, email from trabajador where id=$1', [rl.trabajador_id])).rows[0];
     await c.query('insert into evento_outbox(tipo,payload) values($1,$2)', ['ingreso.confirmado', { relacion_id: relId, requisicion_id: rl.requisicion_id,
@@ -112,6 +113,7 @@ async function confirmarTraslado(u,id,b) {
     await c.query("update relacion_laboral set estado='activo',fecha_ingreso=$2,origen='traslado',reubicada_desde=$3,tipo_reubicacion='traslado',tipo_empleado=$4,ubicacion=$5,fecha_fin_contrato=$6,confirmado_por=$7,confirmado_en=now() where id=$1",[id,b.fecha,a.id,a.tipo_empleado,a.ubicacion,a.fecha_fin_contrato,u.id]);
     await hist(c,u,a.id,'movido',{destino:id,fecha:b.fecha});
     await cerrarRequisicion(c,u,p.requisicion_id);
+    await require('./avisos').porCandidato(c,p.candidatura_id,'ingreso');
     await hist(c,u,id,'traslado',{origen:a.id,fecha:b.fecha});
   });
 }
@@ -131,6 +133,7 @@ async function noIngreso(u, relId, motivo, clasificacion) {
     await c.query(`update relacion_laboral set estado='no_ingreso', cerrado_por=$2, motivo_cierre=$3 where id=$1`, [relId, u.id, motivo]);
     if(rl.requisicion_id && rl.candidatura_id){
       const r=(await c.query('select * from requisicion where id=$1 for update',[rl.requisicion_id])).rows[0];
+      await require('./avisos').porCandidato(c,rl.candidatura_id,'cancelado');
       await c.query('update prep_cupo set sin_ingreso=true where candidatura=$1',[rl.candidatura_id]);
       if(r.estado==='seleccion') await c.query('select prep_crear(r) from requisicion r where id=$1',[r.id]);
     }

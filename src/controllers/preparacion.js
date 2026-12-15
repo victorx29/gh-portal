@@ -93,6 +93,7 @@ r.post(raiz+'/:id(\\d+)/:accion',w(async(req,res)=>{
    if(!l||l.retirada)throw E(409,'El recurso ya no está disponible');
    if(accion!=='comentar'&&l.version!==Number(b.version))throw E(409,'El recurso cambió. Actualiza la ficha.');
  }
+ const avisos=require('../services/avisos');
  const registrar=msg=>nota(db,c.req,l?.id||null,u.id,msg);
  switch(accion){
  case 'confirmar': {
@@ -104,10 +105,12 @@ r.post(raiz+'/:id(\\d+)/:accion',w(async(req,res)=>{
  }
  case 'datos':
    await db.query('update prep_cupo set fecha=$2,sede=$3 where id=$1',[c.id,b.fecha||null,texto(b.sede)]);
+   if((b.fecha||null)!==c.fecha)await avisos.recursos(db,c.id,'fecha');
    await registrar('Actualizó fecha y sede del cupo '+c.numero);break;
  case 'agregar': {
    if(!['Equipo','Correo','Acceso'].includes(b.tipo))throw E(400,'Tipo inválido');
    const nueva=(await db.query('insert into prep_linea(cupo,tipo,nombre) values($1,$2,$3) returning id',[c.id,b.tipo,texto(b.nombre,true)])).rows[0];
+   await avisos.interno(db,c.req,'preparar',raiz+'/'+c.id,['tecnologia']);
    await nota(db,c.req,nueva.id,u.id,'Recurso agregado');break;
  }
  case 'comentar':await registrar(texto(b.texto,true));break;
@@ -117,6 +120,7 @@ r.post(raiz+'/:id(\\d+)/:accion',w(async(req,res)=>{
  case 'compra':
    if(l.tipo!=='Equipo')throw E(400,'Elige un equipo');
    await db.query("update prep_linea set erp=$2,comprado=$3,estado=case when estado in ('Pendiente','En stock') then 'En compra' else estado end,version=version+1 where id=$1",[l.id,texto(b.erp,true),b.comprado==='on']);
+   if(b.comprado==='on'&&!l.comprado)await avisos.interno(db,c.req,'comprado',raiz+'/'+c.id,['tecnologia']);
    await registrar((b.comprado==='on'?'Compra confirmada':'Compra en trámite')+' · ERP '+b.erp);break;
  case 'equipo': {
    const esEquipo=l.tipo==='Equipo';
@@ -126,6 +130,7 @@ r.post(raiz+'/:id(\\d+)/:accion',w(async(req,res)=>{
    if(estado==='Asignado'&&(!serial||!c.candidatura))throw E(400,'Confirma el candidato y registra el serial para asignar');
    if(l.tipo==='Correo'&&((estado==='Habilitado'&&!correo)||(correo&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo))))throw E(400,'Indica un correo válido');
    await db.query('update prep_linea set estado=$2,serial=$3,correo=$4,version=version+1 where id=$1',[l.id,estado,serial,correo]);
+   if(estado==='En compra'&&l.estado!==estado&&!l.comprado)await avisos.interno(db,c.req,'comprar',raiz+'/'+c.id,['compras']);
    await registrar(estado+(serial?' · '+serial:'')+(correo?' · '+correo:''));break;
  }
  case 'reasignar': {

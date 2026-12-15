@@ -39,6 +39,7 @@ async function cambiar(c, u, r, est, accion, extra) {
   const pl = await PL.resolver(r.empresa_id, 'requisicion', c), base = { requisicion_id: r.id, codigo: r.codigo, estado: est, empresa_id: r.empresa_id, solicitante_id: r.solicitante_id };
   if (est === 'pend_director') { const ap = await ES.aprobacion(c, r); base.aprobadora = ap.unidad && ap.unidad.nombre; base.aprobadores = ap.aprobadores.map(a => ({ nombre: a.nombre, email: a.email })); }
   if (est === 'pend_presidencia') base.aprobadores = (await c.query("select distinct us.nombre, us.email from usuario_rol ur join usuario us on us.id=ur.usuario_id where ur.rol='presidencia' and ur.unidad_id is null and (ur.empresa_id is null or ur.empresa_id=$1) and us.activo", [r.empresa_id])).rows;
+  await require('./avisos').cambio(c,r,est,base);
   await c.query('insert into evento_outbox(tipo,payload) values($1,$2)', ['requisicion.' + est, { ...base, url: urlReq(r.id), detalle: await detalleEvento(c, r.id) }]);
 }
 const pasoDe = r => ({ pend_director: 'director', pend_presidencia: 'presidencia' })[r.estado];

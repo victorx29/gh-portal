@@ -88,6 +88,9 @@ async function guardar(u,id,etapa,b) {
     await c.query(`insert into etapa_registro(tipo,entidad_id,etapa,resultado,registrado_por) values('candidatura',$1,$2,$3,$4)
       on conflict(tipo,entidad_id,etapa) do update set resultado=excluded.resultado,registrado_por=excluded.registrado_por,actualizado_en=now()`, [id,etapa,b.resultado,u.id]);
     await c.query("insert into historial(usuario_id,entidad,entidad_id,accion,detalle) values($1,'candidatura',$2,'evaluar',$3)",[u.id,String(id),{ etapa,evaluacion_id:x.id }]);
+    if(etapa==='entrevista_tecnica' && b.resultado!=='pendiente'){
+      await require('./avisos').interno(c,a.req_id,'evaluacion','/candidaturas/'+id+'/evaluaciones',['gh']);
+    }
     return x.id;
   });
 }

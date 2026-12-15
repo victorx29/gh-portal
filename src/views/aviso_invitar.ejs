@@ -1,0 +1,8 @@
+<div class="mh"><h2><%= desde?'Avanzar a entrevista técnica':'Invitación a entrevista' %></h2><button class="btn" data-close>Cerrar</button></div>
+<form method="post" action="/candidaturas/<%= id %>/<%= desde?'avanzar':'invitar' %>">
+<input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="preview" value="<%= preview %>">
+<% if(desde){ %><input type="hidden" name="desde" value="<%= desde %>"><input type="hidden" name="req" value="<%= a.requisicion_id %>"><% } %>
+<% if(a.error||a.invitado){ %><p><%= a.error||'La invitación ya está registrada.' %></p><% }else{ %>
+<section class="caja"><div class="caja-h"><h3><%= a.email %></h3></div><div class="caja-b"><%= a.texto %></div></section>
+<label class="chk"><input type="checkbox" name="notificar" <%= desde?'':'required' %>>Notificar al candidato</label><% } %>
+<p class="act"><button type="button" class="btn" data-close>Cancelar</button><% if(desde||(!a.error&&!a.invitado)){ %><button class="btn p"><%= desde?'Continuar':'Confirmar invitación' %></button><% } %></p></form>

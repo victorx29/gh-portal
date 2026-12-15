@@ -16,6 +16,8 @@
 <% if(req.estado==='seleccion' && ['inicio','normal'].includes(c.clase)){ %>
 <% if(user.prep?.includes('ver') && user.prep.includes('gh') && user.roles.some(r=>['gh','superadmin'].includes(r.rol))){ %><a class="btn s" data-modal href="/preparacion/confirmar/<%= x.id %>">Confirmar para preparación de ingreso</a><% } %>
 <% if(['psicotecnico','entrevista_tecnica'].includes(x.etapa)){ %><a class="btn" href="<%= ruta %>/evaluaciones/<%= x.etapa %>" data-modal>Evaluar</a><% } %>
-<% if(siguiente){ %><form method="post" action="<%= ruta %>/avanzar" data-confirm="¿Pasar a <%= x.nombre %> a <%= siguiente.nombre %>?" data-ok="Continuar"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="req" value="<%= req.id %>"><input type="hidden" name="desde" value="<%= x.etapa %>"><button class="btn p">→ Avanzar</button></form><% } %>
+<a class="btn" data-modal href="/candidaturas/<%= x.id %>/invitar">Notificar</a>
+<% if(siguiente?.clave==='entrevista_tecnica'){ %><a class="btn p" data-modal href="/candidaturas/<%= x.id %>/invitar?desde=<%= encodeURIComponent(x.etapa) %>">→ Avanzar</a>
+<% }else if(siguiente){ %><form method="post" action="<%= ruta %>/avanzar" data-confirm="¿Pasar a <%= x.nombre %> a <%= siguiente.nombre %>?" data-ok="Continuar"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="req" value="<%= req.id %>"><input type="hidden" name="desde" value="<%= x.etapa %>"><button class="btn p">→ Avanzar</button></form><% } %>
 <a class="btn d" href="<%= ruta %>?accion=cerrar" data-modal>× Cerrar</a><% } %></div></article><% }) %>
 <% if (!L.length) { %><div class="empty">Sin candidatos</div><% } %></section><% }) %></div>

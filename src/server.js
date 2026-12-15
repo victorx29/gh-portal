@@ -19,7 +19,13 @@ app.use(w(async (req, res, next) => {
   next();
 }));
 app.use(require('./controllers/auth'));
-app.use((req, res, next) => req.user ? next() : res.redirect('/login'));
+app.use((req,res,next)=>{
+  if(req.user)return next();
+  if(req.method==='GET' && /^\/(pipeline\?abrir=\d+|preparacion\/\d+|candidaturas\/\d+\/evaluaciones(?:\/entrevista_tecnica)?)$/.test(req.originalUrl)){
+    req.session.avisoDestino=req.originalUrl;
+  }
+  res.redirect('/login');
+});
 // Formularios del panel de edición del diagrama: al guardar se vuelve al mismo diagrama (mismos filtros y zoom).
 // Si la acción redirigía a un modal (por ejemplo, el puesto recién creado), ese modal se abre en el panel.
 // (0.9.2) Cualquier otro formulario: al guardar se vuelve a la página donde estaba (mismos filtros) — ver volverA en util.js.
@@ -41,6 +47,7 @@ app.use((req, res, next) => {
 });
 app.use(require('./controllers/preparacion'));
 app.use((req,res,next)=> !req.user.roles.length && req.user.preparacion_permisos != null ? (req.path === '/pipeline' ? res.redirect('/preparacion') : next(Object.assign(new Error('Acceso restringido a preparación de ingresos'),{status:403}))) : next());
+app.use(require('./controllers/avisos'));
 app.use(require('./controllers/expediente')); app.use(require('./controllers/empleados')); app.use(require('./controllers/pipeline')); app.use(require('./controllers/elegibles')); app.use(require('./controllers/evaluaciones')); app.use(require('./controllers/seleccion')); app.use(require('./controllers/comunicacion')); app.use(require('./controllers/requisiciones')); app.use(require('./controllers/perfiles')); app.use(require('./controllers/estructura')); app.use(require('./controllers/plantilla')); app.use(require('./controllers/config')); app.use(require('./controllers/admin'));
 app.use((req, res, next) => { const e = new Error('Página no encontrada'); e.status = 404; next(e); });
 app.use((e, req, res, next) => { if (res.headersSent) return next(e); if (!e.status) console.error(e); res.status(e.status || 500).render('error', { title: 'Error', msg: e.status ? e.message : 'Error interno', user: res.locals.user || null, flash: null, csrf: res.locals.csrf || '', nav: '', sub: '' }); });

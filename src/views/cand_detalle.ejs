@@ -81,7 +81,8 @@
 <%- include('partials/registro', { action: '/candidaturas/' + ca.id + '/registro', reg: registro, et: et, reqId: ca.requisicion_id }) %>
 <section class="caja decide"><div class="caja-h"><h3>Decisión sobre la candidatura</h3></div><div class="caja-b">
 <% if (siguiente && bloqueos.length) { %><div class="flash err" role="alert"><b>No puede avanzar todavía</b><ul><% bloqueos.forEach(b => { %><li><%= b %></li><% }) %></ul></div><% } %>
-<div class="acciones-decision"><% if (siguiente) { %><form method="post" action="/candidaturas/<%= ca.id %>/avanzar" class="act" data-confirm="¿Pasar a <%= siguiente.nombre %>?" data-ok="Continuar"><input type="hidden" name="desde" value="<%= ca.etapa %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="req" value="<%= ca.requisicion_id %>"><button class="btn p">Avanzar a <%= siguiente.nombre %></button></form><% } %>
+<p class="act"><a class="btn" data-modal2 href="/candidaturas/<%= ca.id %>/invitar">Notificar al candidato</a></p>
+<div class="acciones-decision"><% if (siguiente?.clave==='entrevista_tecnica') { %><a class="btn p" data-modal2 href="/candidaturas/<%= ca.id %>/invitar?desde=<%= encodeURIComponent(ca.etapa) %>">Avanzar a <%= siguiente.nombre %></a><% }else if (siguiente) { %><form method="post" action="/candidaturas/<%= ca.id %>/avanzar" class="act" data-confirm="¿Pasar a <%= siguiente.nombre %>?" data-ok="Continuar"><input type="hidden" name="desde" value="<%= ca.etapa %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="req" value="<%= ca.requisicion_id %>"><button class="btn p">Avanzar a <%= siguiente.nombre %></button></form><% } %>
 <a class="btn d" href="/candidaturas/<%= ca.id %>?accion=cerrar" data-modal2>Rechazar candidatura</a></div>
 </div></section>
 <% } else if (!ingreso) { %><p class="empty">Esta candidatura está cerrada.</p>

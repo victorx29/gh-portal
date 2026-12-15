@@ -1,10 +1,12 @@
 const { tx } = require('../db'), cfg = require('../config'), expediente = require('./expediente'), EVT = require('./seleccion_eventos');
 // Destino de cada evento: la lectura de CV (cv.leer) a su flujo; el análisis (cv.*) al flujo de IA o, si no hay, al general; el resto al general
-const destino = tipo => ['cv.leer','cv.elegible.leer'].includes(tipo) ? cfg.n8n.urlLectura : tipo.startsWith('cv.') ? (cfg.n8n.urlIa || cfg.n8n.url) : cfg.n8n.url;
+const avisos=require('./avisos');
+const destino = tipo => tipo.startsWith('aviso.') ? process.env.N8N_WEBHOOK_AVISOS_URL : ['cv.leer','cv.elegible.leer'].includes(tipo) ? cfg.n8n.urlLectura : tipo.startsWith('cv.') ? (cfg.n8n.urlIa || cfg.n8n.url) : cfg.n8n.url;
 async function despachar() {
   // Solo se toman los eventos que tienen destino configurado: los demás esperan (no gastan intentos)
   const filtros = [];
-  if (cfg.n8n.url) filtros.push("tipo not like 'cv.%'");
+  if (cfg.n8n.url) filtros.push("(tipo not like 'cv.%' and tipo not like 'aviso.%')");
+  if(process.env.N8N_WEBHOOK_AVISOS_URL && cfg.n8n.key) filtros.push("tipo like 'aviso.%'");
   if (cfg.n8n.urlIa || cfg.n8n.url) filtros.push("(tipo like 'cv.%' and tipo not in ('cv.leer','cv.elegible.leer'))");
   if (cfg.n8n.urlLectura) filtros.push("tipo in ('cv.leer','cv.elegible.leer')");
   if (!filtros.length) return;
@@ -12,9 +14,9 @@ async function despachar() {
     const ev = (await c.query(`select * from evento_outbox where enviado_en is null and cancelado_en is null and intentos<10 and (${filtros.join(' or ')}) order by id limit 20 for update skip locked`)).rows;
     for (const e of ev) {
       try {
-        const payload = e.tipo === expediente.EVENTO ? await expediente.prepararAviso(c, e.payload) : e.payload;
+        const payload = e.tipo.startsWith('aviso.') ? await avisos.preparar(c,e) : e.tipo === expediente.EVENTO ? await expediente.prepararAviso(c, e.payload) : e.payload;
         if (!payload) {
-          await c.query("update evento_outbox set cancelado_en=now(), ultimo_error='Aviso sin documento vigente o destinatarios' where id=$1", [e.id]);
+          await c.query("update evento_outbox set cancelado_en=now(), ultimo_error='Aviso desactivado o sin destinatario válido' where id=$1", [e.id]);
           continue;
         }
         const mensaje = EVT.despacho(e,payload);

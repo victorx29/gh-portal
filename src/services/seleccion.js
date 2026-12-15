@@ -149,7 +149,7 @@ async function editarDatos(u, id, b) {
 }
 async function registrar(u, id, b) { const d = await detalle(u, id); if (!d.activa) throw E(400, 'Esta etapa no admite registro'); await PL.registrar(u, 'candidatura', id, d.et, b); }
 
-async function avanzar(u, id,desde) {
+async function avanzar(u, id,desde,b={}) {
   ghOnly(u);
   return tx(async c => {
     const ca = (await c.query('select * from candidatura where id=$1 for update', [id])).rows[0]; if (!ca) throw E(404, 'No encontrada');
@@ -161,6 +161,11 @@ async function avanzar(u, id,desde) {
     await c.query('update candidatura set etapa=$2, actualizada_en=now() where id=$1', [id, nxt.clave]);
     await histC(c, u, id, 'avanzar', { de: ca.etapa, a: nxt.clave });
     const cd = (await c.query('select * from candidato where id=$1', [ca.candidato_id])).rows[0];
+    if(nxt.clave==='entrevista_tecnica'){
+      const avisos=require('./avisos');
+      await avisos.interno(c,r.id,'entrevista','/candidaturas/'+id+'/evaluaciones/entrevista_tecnica',['solicitante']);
+      if(b.notificar==='on')await avisos.invitar(c,id,u,b);
+    }
     await EVT.emitir(c, 'candidatura.' + nxt.clave, ca, r, async () => ({ candidatura_id: id, candidatura_codigo: ca.codigo, requisicion_id: r.id, codigo: r.codigo, etapa: nxt.nombre, etapa_anterior: ca.etapa, candidato: cd.nombre, email: cd.email, candidato_datos: sinCampos(cd), url: RS.urlReq(r.id), requisicion: await RS.detalleEvento(c, r.id) }));
     // 0.9.4: el nombre que vino del archivo no llega a la ficha del empleado
     if (nxt.clase === 'exito' && cd.nombre_provisional) throw E(400, 'El nombre del candidato es el del archivo del CV: corrígelo en «Editar datos» antes de pasarlo a Ingreso');
