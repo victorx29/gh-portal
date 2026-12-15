@@ -1,12 +1,17 @@
 <%- include('partials/head') %>
 <div class="top"><div><%- include('partials/crumb',{aqui:title}) %><h1>Notificaciones</h1></div></div>
 <%- include('partials/config_nav') %>
-<form class="filtros" method="get"><div><label for="empresa">Empresa</label><select id="empresa" name="empresa" data-autosubmit>
-<% for(const e of empresas){ %><option value="<%= e.id %>" <%= e.id===empresa?'selected':'' %>><%= e.nombre %></option><% } %></select></div></form>
+<% if(anteriores.length){ %>
+<section class="caja"><div class="caja-h"><h2>Revisar configuraciones anteriores</h2></div><div class="caja-b">
+<p>Las reglas anteriores difieren. Revisa los datos y guarda la configuración corporativa para activar los avisos del grupo.</p>
+<% for(const a of anteriores){ %><details><summary><%= a.empresa %></summary>
+<p>GH · <%= a.gh.join(', ') %></p><p>Tecnología · <%= a.tecnologia.join(', ') %></p><p>Compras · <%= a.compras.join(', ') %></p>
+<p><%= a.activos.map(k=>eventos[k]).join(' · ') %></p><p><%= a.plantilla %></p></details><% } %>
+</div></section><% } %>
 <% if(!conectado){ %><p class="flash">Revisa N8N_WEBHOOK_AVISOS_URL y N8N_API_KEY. Los avisos activados quedarán en espera.</p><% } %>
-<form method="post" action="/config/notificaciones" data-confirm="¿Guardar las reglas de esta empresa?" data-ok="Continuar">
-<input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="empresa" value="<%= empresa %>"><input type="hidden" name="version" value="<%= reglas.version %>">
-<section class="caja"><div class="caja-h"><h2>Destinatarios por área</h2></div><div class="caja-b"><p class="sub">Separa los correos con comas. El portal identifica al solicitante y a los aprobadores desde cada requisición.</p>
+<form method="post" action="/config/notificaciones" data-confirm="¿Guardar estas reglas para todo el grupo?" data-ok="Continuar">
+<input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= reglas.version %>">
+<section class="caja"><div class="caja-h"><h2>Destinatarios corporativos</h2></div><div class="caja-b"><p class="sub">Separa los correos con comas. El portal identifica al solicitante y a los aprobadores desde cada requisición.</p>
 <% for(const [campo,nombre] of Object.entries({gh:'Gestión Humana',tecnologia:'Tecnología',compras:'Compras'})){ %><label><%= nombre %><input name="<%= campo %>" value="<%= reglas[campo].join(', ') %>"></label><% } %></div></section>
 <section class="caja"><div class="caja-h"><h2>Avisos activos</h2><a href="/config/expediente" class="btn">Vencimientos del expediente</a></div>
 <div class="tw"><table><thead><tr><th>Evento</th><th>Destinatario</th></tr></thead><tbody>

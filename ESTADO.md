@@ -1,9 +1,10 @@
 # ESTADO.md — actualizar en cada entrega
 
-Última revisión: 14-12-2026, contra el código 0.9.7.2 (migraciones 001–026).
+Última revisión: 14-12-2026, contra el código 0.9.7.3 (migraciones 001–027).
 
 ## Versión
-- **Preparada para pruebas:** 0.9.7.2. Notificaciones por empresa e invitación individual. Ver UPDATE_0.9.7.2.md.
+- **Preparada para pruebas:** 0.9.7.3. Configuración corporativa de avisos. Ver UPDATE_0.9.7.3.md.
+- **Anterior:** 0.9.7.2. Notificaciones por empresa e invitación individual. Ver UPDATE_0.9.7.2.md.
 - **Anterior:** 0.9.7.1. Cierre laboral por cupo e historial independiente de preparación. Ver UPDATE_0.9.7.1.md.
 - **Anterior:** 0.9.7. Preparación de ingresos por cupo y permisos por acción. Ver UPDATE_0.9.7.md.
 - **Anterior:** 0.9.6.4. Foto ampliada y configuración de pipelines. Ver UPDATE_0.9.6.4.md.

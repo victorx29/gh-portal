@@ -8,9 +8,10 @@ const eventos={
 const plantilla='Hola, {nombre}. Queremos invitarte a una entrevista para el cargo de {cargo} en {empresa}. Nuestro equipo de Gestión Humana te contactará para coordinar la fecha y los detalles.';
 const valido=s=>typeof s==='string' && /^[^\s,;@<>]+@[^\s,;@<>]+\.[^\s,;@<>]+$/.test(s);
 const url=ruta=>(process.env.PORTAL_URL||'').replace(/\/+$/,'')+ruta;
-async function config(c,id){
-  const {rows}=await c.query('select * from aviso_config where empresa_id=$1',[id]);
-  return rows[0]||{activos:[],gh:[],tecnologia:[],compras:[],version:0,plantilla};
+async function config(c){
+  const {rows}=await c.query('select * from aviso_grupo where id=true');
+  const reglas=rows[0];
+  return {...reglas,plantilla:reglas.plantilla||plantilla};
 }
 async function emitir(c,tipo,datos){
   await c.query('insert into evento_outbox(tipo,payload) values($1,$2)',['aviso.'+tipo,datos]);
@@ -18,7 +19,7 @@ async function emitir(c,tipo,datos){
 async function interno(c,req,tipo,ruta,areas=[],directos=[]){
   const r=(await c.query(`select r.codigo,r.empresa_id,u.email,u.activo from requisicion r join usuario u on u.id=r.solicitante_id where r.id=$1`,[req])).rows[0];
   if(!r)return;
-  const reglas=await config(c,r.empresa_id);
+  const reglas=await config(c);
   if(!reglas.activos.includes(tipo))return;
   const lista=areas.flatMap(a=>a==='solicitante'?(r.activo?[r.email]:[]):reglas[a]);
   const para=[...new Set([...lista,...directos].filter(valido).map(x=>x.toLowerCase()))];
@@ -59,8 +60,8 @@ async function vista(c,id){
     join empresa e on e.id=r.empresa_id join perfil_version v on v.id=r.perfil_version_id join perfil f on f.id=v.perfil_id
     where a.id=$1 and r.estado='seleccion' and a.etapa not in ('ingreso','rechazado')`,[id])).rows[0];
   if(!a)return {error:'La candidatura ya no está disponible para entrevistas.'};
-  const reglas=await config(c,a.empresa_id);
-  if(!reglas.activos.includes('invitacion'))return {requisicion_id:a.requisicion_id,error:'Activa las invitaciones en Configuración › Notificaciones para esta empresa.'};
+  const reglas=await config(c);
+  if(!reglas.activos.includes('invitacion'))return {requisicion_id:a.requisicion_id,error:'Activa las invitaciones en Configuración › Notificaciones.'};
   if(a.bloqueado||!a.consentimiento_en||!valido(a.email)||a.nombre_provisional)return {requisicion_id:a.requisicion_id,error:'Revisa el permiso de contacto, el consentimiento, el nombre y el correo del candidato.'};
   return {...a,texto:reglas.plantilla.replace(/\{(nombre|cargo|empresa)\}/g,(_,k)=>a[k])};
 }
@@ -76,9 +77,9 @@ function firma(a){
 }
 async function preparar(c,e){
   const p=e.payload;
-  const reglas=await config(c,p.empresa);
+  const reglas=await config(c);
   if(!reglas.activos.includes(e.tipo.slice(6)))return null;
-  if(!p.para.length)throw Error('Falta destinatario en la configuración de la empresa');
+  if(!p.para.length)throw Error('Falta destinatario en la configuración corporativa');
   if(e.tipo==='aviso.invitacion'){
     const a=await vista(c,p.candidatura);
     if(a.error||a.email!==p.para[0]||a.empresa_id!==p.empresa)return null;
