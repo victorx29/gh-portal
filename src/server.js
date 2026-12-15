@@ -47,6 +47,7 @@ app.use((req, res, next) => {
 });
 app.use(require('./controllers/preparacion'));
 app.use((req,res,next)=> !req.user.roles.length && req.user.preparacion_permisos != null ? (req.path === '/pipeline' ? res.redirect('/preparacion') : next(Object.assign(new Error('Acceso restringido a preparación de ingresos'),{status:403}))) : next());
+app.use(require('./controllers/avisos_etapa'));
 app.use(require('./controllers/avisos'));
 app.use(require('./controllers/expediente')); app.use(require('./controllers/empleados')); app.use(require('./controllers/pipeline')); app.use(require('./controllers/elegibles')); app.use(require('./controllers/evaluaciones')); app.use(require('./controllers/seleccion')); app.use(require('./controllers/comunicacion')); app.use(require('./controllers/requisiciones')); app.use(require('./controllers/perfiles')); app.use(require('./controllers/estructura')); app.use(require('./controllers/plantilla')); app.use(require('./controllers/config')); app.use(require('./controllers/admin'));
 app.use((req, res, next) => { const e = new Error('Página no encontrada'); e.status = 404; next(e); });

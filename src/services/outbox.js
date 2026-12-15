@@ -16,6 +16,7 @@ async function despachar() {
       try {
         const payload = e.tipo.startsWith('aviso.') ? await avisos.preparar(c,e) : e.tipo === expediente.EVENTO ? await expediente.prepararAviso(c, e.payload) : e.payload;
         if (!payload) {
+          if(e.tipo==='aviso.etapa')await c.query("update aviso_tarea set estado='cancelado',actualizado=now() where id=$1 and estado='encolado'",[e.payload.tarea]);
           await c.query("update evento_outbox set cancelado_en=now(), ultimo_error='Aviso desactivado o sin destinatario válido' where id=$1", [e.id]);
           continue;
         }
@@ -23,6 +24,7 @@ async function despachar() {
         const r = await fetch(destino(e.tipo), { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': cfg.n8n.key, ...mensaje.headers },
           body: JSON.stringify({ id: e.id, tipo: e.tipo, payload:mensaje.payload }), signal: AbortSignal.timeout(8000) });
         if (!r.ok) throw new Error('HTTP ' + r.status);
+        if(e.tipo==='aviso.etapa')await c.query("update aviso_tarea set estado='enviado',actualizado=now() where id=$1",[e.payload.tarea]);
         await c.query('update evento_outbox set enviado_en=now() where id=$1', [e.id]);
       } catch (x) {
         await c.query('update evento_outbox set intentos=intentos+1, ultimo_error=$2 where id=$1', [e.id, String(x.message).slice(0, 300)]);
@@ -40,6 +42,7 @@ exports.start = () => {
     try {
       await expediente.limpiarRetirados().catch(e => console.error('Retiro de expediente:', e.code || e.message));
       if (cfg.n8n.url) await expediente.generarAvisosVencimiento().catch(e => console.error('Avisos de expediente:', e.code || e.message));
+      await require('./avisos_etapa').ciclo();
       await despachar();
     } catch (e) { console.error('outbox:', e.message); }
     finally { ocupado = false; }

@@ -12,4 +12,8 @@
   <form method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="nav" type="submit" title="Cerrar sesión"><%- ic('salir') %><span class="t">Cerrar sesión</span></button></form>
 </aside><main>
 <% } else { %><main class="solo"><% } %>
+<% if(typeof revisiones!=='undefined'&&revisiones.length){ %>
+<p class="flash"><a href="/config/notificaciones">Avisos por confirmar · <%= revisiones.length %></a>
+<% if(typeof revisarAviso!=='undefined'){ %><a class="btn" data-modal data-revisar-aviso href="/config/notificaciones/etapas/<%= revisarAviso %>">Revisar</a><% } %></p>
+<% } %>
 <% if (flash) { %><div class="flash <%= flash.type %> toast" role="<%= flash.type === 'err' ? 'alert' : 'status' %>"><span><%= flash.msg %></span><button type="button" class="x" data-toast-x aria-label="Cerrar aviso">×</button></div><% } %>

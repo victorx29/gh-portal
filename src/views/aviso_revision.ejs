@@ -1,0 +1,12 @@
+<div class="mh"><h2>Revisar notificación</h2><button class="btn" data-close>Más tarde</button></div>
+<form action="/config/notificaciones/etapas/<%= id %>" method="post">
+<input type="hidden" name="volver" data-volver-aviso>
+<input type="hidden" name="_csrf" value="<%= csrf %>">
+<% if(info && info.datos.para.length){ %>
+<p><%= info.codigo %> · <%= info.etapa %></p><p>Para · <strong><%= info.datos.para.join(', ') %></strong></p>
+<section class="caja"><div class="caja-h"><h3><%= info.datos.asunto %></h3></div><div class="caja-b"><% for(const linea of info.datos.texto.split('\n')){ %><%= linea %><br><% } %>
+<% if(info.datos.url){ %><small><%= info.datos.url %></small><% } %></div></section>
+<input type="hidden" name="firma" value="<%= info.firma %>">
+<% }else{ %><p>El aviso perdió vigencia o falta un destinatario autorizado. Revisa la etapa, el correo y el consentimiento.</p><% } %>
+<div class="act"><button name="decision" value="omitir" class="btn d" data-confirm="¿Descartar este aviso?" data-ok="Continuar">Omitir</button>
+<% if(info && info.datos.para.length){ %><button name="decision" value="enviar" class="btn p">Confirmar y notificar</button><% } %></div></form>

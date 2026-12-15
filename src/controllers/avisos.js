@@ -12,7 +12,11 @@ r.get(ruta,w(async(req,res)=>{
     from aviso_config a join empresa e on e.id=a.empresa_id order by empresa`)).rows : [];
   const registro=(await q(`select id,tipo,intentos,ultimo_error,creado_en,enviado_en,cancelado_en,payload->>'codigo' codigo
     from evento_outbox where tipo like 'aviso.%' order by id desc limit 50`)).rows;
-  res.render('avisos',{title:'Notificaciones',nav:'config',sub:'avisos',anteriores,registro,
+  const etapas=require('../services/avisos_etapa');
+  const opciones=await etapas.opciones();
+  const etapaReglas=(await q('select * from aviso_regla order by tablero,etapa,id')).rows;
+  for(const a of etapaReglas)a.nombre=opciones.find(x=>x.tablero===a.tablero&&x.clave===a.etapa)?.nombre||a.etapa;
+  res.render('avisos',{etapaReglas,nombres:etapas.tableros,destinatarios:etapas.destinos,porRevisar:await etapas.pendientes(),title:'Notificaciones',nav:'config',sub:'avisos',anteriores,registro,
     eventos:avisos.eventos,reglas,conectado:!!(process.env.N8N_WEBHOOK_AVISOS_URL && process.env.N8N_API_KEY)});
 }));
 function correos(s){

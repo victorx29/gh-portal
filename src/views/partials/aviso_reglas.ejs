@@ -1,0 +1,8 @@
+<section class="caja"><div class="caja-h"><h2>Notificaciones por etapa</h2><a class="btn s" href="/config/notificaciones/etapas/regla" data-modal>Agregar regla</a></div>
+<% if(!etapaReglas.length){ %><div class="caja-b">Agrega una regla para personalizar el mensaje de una etapa o programar un recordatorio.</div><% }else{ %>
+<div class="tw"><table><thead><tr><th>Pipeline y etapa</th><th>Asunto</th><th>Para</th><th>Momento</th><th>Envío</th><th>Acciones</th></tr></thead><tbody>
+<% for(const a of etapaReglas){ %><tr><td><%= nombres[a.tablero] %> · <%= a.nombre %></td><td><%= a.asunto %></td><td><%= destinatarios[a.destino] %></td><td><%= a.dias?a.dias+' días':'Al entrar' %></td><td><%= !a.activa?'Desactivado':a.manual?'Con confirmación':'Automático' %></td><td><a class="btn" data-modal href="/config/notificaciones/etapas/regla?id=<%= a.id %>">Editar</a></td></tr><% } %>
+</tbody></table></div><% } %></section>
+<% if(porRevisar.length){ %><section class="caja"><div class="caja-h"><h2>Avisos por confirmar</h2></div><div class="caja-b">
+<% for(const t of porRevisar){ %><p><a class="btn" href="/config/notificaciones/etapas/<%= t.id %>" data-modal>Revisar</a> <%= t.codigo %> · <%= t.asunto %></p><% } %>
+</div></section><% } %>

@@ -1,0 +1,21 @@
+<div class="mh"><h2><%= title %></h2><button class="btn" data-close>Cerrar</button></div>
+<form action="/config/notificaciones/etapas/regla" method="post">
+<input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="id" value="<%= regla.id %>"><input type="hidden" name="version" value="<%= regla.version %>">
+<div class="g2">
+<label>Pipeline y etapa<select name="paso" required>
+<% for(const [tipo,nombre] of Object.entries(tableros)){ %><optgroup label="<%= nombre %>">
+<% for(const e of opciones.filter(x=>x.tablero===tipo)){ %><option value="<%= tipo %>|<%= e.clave %>" <%= regla.tablero===tipo&&regla.etapa===e.clave?'selected':'' %>><%= nombre %> · <%= e.nombre %></option><% } %></optgroup><% } %>
+</select></label>
+<label>Destinatario<select name="destino"><% for(const [k,v] of Object.entries(destinos)){ %><option value="<%= k %>" <%= regla.destino===k?'selected':'' %>><%= v %></option><% } %></select></label>
+<label>Correos internos específicos<input name="correos" value="<%= regla.correos.join(', ') %>"></label>
+<label>Días en la etapa<input type="number" min="0" max="365" name="dias" value="<%= regla.dias %>" required></label>
+</div>
+<p class="sub">Usa 0 para avisar al entrar. Con 1 a 365 días se genera un aviso al cumplir el plazo si la tarjeta continúa en la etapa.</p>
+<p class="sub">Revisa los avisos generales activos antes de agregar una regla. Si ambas configuraciones coinciden, pueden llegar dos mensajes al mismo destinatario.</p>
+<label>Asunto<input name="asunto" required maxlength="160" value="<%= regla.asunto %>"></label>
+<label>Mensaje<textarea name="mensaje" rows="5" required maxlength="2500"><%= regla.mensaje %></textarea></label>
+<p class="sub" data-campos-aviso></p>
+<label class="chk"><input type="checkbox" name="manual" <%= regla.manual?'checked':'' %>>Solicitar confirmación de GH antes de enviar</label>
+<label class="chk"><input type="checkbox" name="activa" <%= regla.activa?'checked':'' %>>Regla activa</label>
+<p class="sub">Editar una regla cancela sus avisos pendientes. Los cambios aplican a las próximas entradas.</p>
+<p class="act"><button type="button" class="btn" data-close>Cancelar</button><button class="btn p">Guardar regla</button></p></form>

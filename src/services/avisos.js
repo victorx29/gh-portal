@@ -77,6 +77,12 @@ function firma(a){
 }
 async function preparar(c,e){
   const p=e.payload;
+  if(e.tipo==='aviso.etapa'){
+    const actual=await require('./avisos_etapa').preparar(c,p.tarea);
+    if(!actual||actual.estado!=='encolado'||actual.firma!==p.firma)return null;
+    if(!actual.datos.para.length)throw Error('Falta el correo del área');
+    return actual.datos;
+  }
   const reglas=await config(c);
   if(!reglas.activos.includes(e.tipo.slice(6)))return null;
   if(!p.para.length)throw Error('Falta destinatario en la configuración corporativa');

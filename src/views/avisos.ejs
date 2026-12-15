@@ -1,6 +1,7 @@
 <%- include('partials/head') %>
 <div class="top"><div><%- include('partials/crumb',{aqui:title}) %><h1>Notificaciones</h1></div></div>
 <%- include('partials/config_nav') %>
+<%- include('partials/aviso_reglas') %>
 <% if(anteriores.length){ %>
 <section class="caja"><div class="caja-h"><h2>Revisar configuraciones anteriores</h2></div><div class="caja-b">
 <p>Las reglas anteriores difieren. Revisa los datos y guarda la configuración corporativa para activar los avisos del grupo.</p>
@@ -22,5 +23,5 @@ for(const [k,v] of Object.entries(eventos)){ %><tr><td><label class="chk"><input
 <label>Mensaje<textarea name="plantilla" rows="5" maxlength="2500" required><%= reglas.plantilla %></textarea></label><p class="sub">Campos disponibles · {nombre}, {cargo}, {empresa}. Revisa el mensaje personalizado desde la tarjeta antes del envío.</p>
 <button class="btn p">Guardar notificaciones</button></div></section></form>
 <section class="caja"><div class="caja-h"><h2>Últimos avisos</h2></div><div class="tw"><table><thead><tr><th>Fecha</th><th>Evento</th><th>Referencia</th><th>Estado</th></tr></thead><tbody>
-<% for(const e of registro){ %><tr><td><%= e.creado_en.toLocaleString('es-VE',{timeZone:'America/Caracas'}) %></td><td><%= eventos[e.tipo.slice(6)] %></td><td>#<%= e.id %> · <%= e.codigo||'Invitación' %></td><td><%= e.cancelado_en?'Cancelado':e.enviado_en?'Entregado a n8n':e.ultimo_error?'Error · '+e.ultimo_error+' ('+e.intentos+'/10)':'Pendiente' %></td></tr><% } %></tbody></table></div></section>
+<% for(const e of registro){ %><tr><td><%= e.creado_en.toLocaleString('es-VE',{timeZone:'America/Caracas'}) %></td><td><%= e.tipo==='aviso.etapa'?'Mensaje por etapa':eventos[e.tipo.slice(6)] %></td><td>#<%= e.id %> · <%= e.codigo||'Invitación' %></td><td><%= e.cancelado_en?'Cancelado':e.enviado_en?'Entregado a n8n':e.ultimo_error?'Error · '+e.ultimo_error+' ('+e.intentos+'/10)':'Pendiente' %></td></tr><% } %></tbody></table></div></section>
 <%- include('partials/foot') %>

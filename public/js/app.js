@@ -70,7 +70,29 @@
     try {
       const r = await fetch(url, { headers: { 'X-Modal': '1' }, credentials: 'same-origin' });
       if (!r.ok) { if (target === dlg) location.href = url; return; }
-      target.innerHTML = await r.text(); target.dataset.url = url; buscadores(target); unidades(target); perfilesPuesto(target); cond(target); if (!target.open) target.showModal();
+      target.innerHTML = await r.text();
+      const volverAviso=target.querySelector('[data-volver-aviso]');
+      if(volverAviso)volverAviso.value=location.pathname+location.search;
+      const ayudaAviso=target.querySelector('[data-campos-aviso]');
+      if(ayudaAviso){
+        const form=ayudaAviso.closest('form');
+        function ajustarAviso(){
+          const tipo=form.elements.paso.value.split('|')[0], destino=form.elements.destino.value;
+          const manual=form.elements.manual;
+          manual.disabled=destino==='candidato';
+          if(manual.disabled)manual.checked=true;
+          form.elements.correos.disabled=destino!=='correo';
+          const campos=['cargo','empresa','etapa'];
+          if(destino!=='candidato')campos.push('requisicion','enlace_portal');
+          if(tipo==='seleccion'&&['gh','candidato'].includes(destino))campos.push('nombre_candidato');
+          if(tipo==='preparacion')campos.push('recurso','fecha_ingreso');
+          if(['gh','solicitante'].includes(destino))campos.push('solicitante');
+          ayudaAviso.textContent='Campos disponibles · '+campos.map(k=>'{'+k+'}').join(', ');
+        }
+        form.addEventListener('change',ajustarAviso);
+        ajustarAviso();
+      }
+       target.dataset.url = url; buscadores(target); unidades(target); perfilesPuesto(target); cond(target); if (!target.open) target.showModal();
     } finally { clearTimeout(t); cargando(false); }
   }
   // ---- Indicador de carga (0.9.2): la «O» del logo girando, por encima de todo (también de los modales) ----
@@ -228,7 +250,10 @@
   let pos = null; try { pos = JSON.parse(sessionStorage.getItem('gh.pos') || 'null'); sessionStorage.removeItem('gh.pos'); } catch (e) {}
   const u0 = new URL(location.href); u0.searchParams.delete('modal'); u0.searchParams.delete('abrir');
   if (pos && Date.now() - pos.en < 30000 && pos.p === u0.pathname + u0.search) scrollTo(0, pos.y); else pos = null;
-  const alModal = () => { if (pos && pos.m && dlg.open) dlg.scrollTop = pos.m; };
+  const alModal = () => { if (pos && pos.m && dlg.open) dlg.scrollTop = pos.m;
+    if(proximoAviso && dlg2) abrir(proximoAviso.getAttribute('href'),dlg2); };
+  const proximoAviso=d.querySelector('[data-revisar-aviso]');
+  if(proximoAviso&&!ab&&!md)proximoAviso.click();
   if (ab && dlg) abrir('/requisiciones/' + encodeURIComponent(ab), dlg).then(alModal);
   else if (md && dlg && /^\/[a-z]/.test(md) && !md.startsWith('//')) abrir(md, dlg).then(alModal);
   if ((ab || md) && history.replaceState) { qs.delete('abrir'); qs.delete('modal'); history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '')); }
