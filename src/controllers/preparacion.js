@@ -14,7 +14,7 @@ function texto(valor,obligatorio=false) {
   if (s.length>1500 || (obligatorio&&!s)) throw E(400,'Revisa los campos obligatorios y su longitud');
   return s || null;
 }
-const tarjetas=`select c.id,c.numero,c.req,c.fecha::text,c.sede,c.candidatura,c.fecha-(now() at time zone 'America/Caracas')::date dias,
+const tarjetas=`select c.id,c.numero,c.req,c.sin_ingreso,(select max(l.fecha_ingreso) from relacion_laboral l where l.candidatura_id=c.candidatura and l.confirmado_en is not null) ingreso_real,c.fecha::text,c.sede,c.candidatura,c.fecha-(now() at time zone 'America/Caracas')::date dias,
  r.codigo,r.estado,r.empresa_id,coalesce(e.razon_social,e.nombre) empresa,p.nombre cargo,k.nombre candidato,
  coalesce(et.nombre,ca.etapa,r.estado) etapa from prep_cupo c join requisicion r on r.id=c.req join empresa e on e.id=r.empresa_id
  join perfil_version pv on pv.id=r.perfil_version_id join perfil p on p.id=pv.perfil_id
@@ -50,9 +50,10 @@ r.get(raiz,w(async(req,res)=>{
  for(const l of recursos){if(!porCupo.has(l.cupo))porCupo.set(l.cupo,[]);porCupo.get(l.cupo).push(l);}
  for(const c of lista){
    c.lineas=porCupo.get(c.id)||[];
-   c.grupo=cerrados.includes(c.estado)?'Cancelada':!c.lineas.length||c.lineas.every(l=>l.estado==='Pendiente')?'Pendiente':c.lineas.every(l=>['Asignado','Listo para asignar','Habilitado'].includes(l.estado))?'Listo':'En preparación';
+   c.archivado=!!c.ingreso_real && c.lineas.every(l=>['Asignado','Habilitado'].includes(l.estado));
+   c.grupo=c.sin_ingreso||cerrados.includes(c.estado)?'Cancelada':!c.lineas.length||c.lineas.every(l=>l.estado==='Pendiente')?'Pendiente':c.lineas.every(l=>['Asignado','Listo para asignar','Habilitado'].includes(l.estado))?'Listo':'En preparación';
  }
- res.render('prep_tablero',{title:'Preparación de ingresos',nav:'preparacion',lista,filtro});
+ res.render('prep_tablero',{title:'Preparación de ingresos',nav:'preparacion',lista:lista.filter(c=>c.archivado===(req.query.vista==='historial')),historial:req.query.vista==='historial',filtro});
 }));
 r.get(raiz+'/confirmar/:id',w(async(req,res)=>{
  exigir(req.user,'gh');if(!P.esGH(req.user))throw E(403,'Solo GH confirma candidatos');
@@ -65,7 +66,7 @@ r.get(raiz+'/:id(\\d+)',w(async(req,res)=>{
  if(!c)throw E(404,'Cupo no encontrado');
  const lineas=(await q('select * from prep_linea where cupo=$1 order by retirada,id',[c.id])).rows;
  const notas=(await q('select n.*,u.nombre autor_nombre,l.nombre recurso from prep_nota n left join usuario u on u.id=n.autor left join prep_linea l on l.id=n.linea where n.req=$1 and (n.linea is null or l.cupo=$2) order by n.id desc',[c.req,c.id])).rows;
- const destinos=cerrados.includes(c.estado)&&req.user.prep.includes('equipos')?(await q(tarjetas+' where not(r.estado=any($1)) order by r.codigo,c.numero',[cerrados])).rows:[];
+ const destinos=(c.sin_ingreso||cerrados.includes(c.estado))&&req.user.prep.includes('equipos')?(await q(tarjetas+' where not c.sin_ingreso and not(r.estado=any($1)) order by r.codigo,c.numero',[cerrados])).rows:[];
  if(req.query.accion){
    const accion=req.query.accion;
    const opciones={datos:['gh','Editar fecha y sede'],agregar:['lineas','Agregar recurso'],comentar:['comentar','Comentar'],retirar:['lineas','Retirar recurso'],compra:['compras','Registrar compra'],equipo:['equipos','Actualizar recurso'],reasignar:['equipos','Reasignar equipo']};
@@ -75,7 +76,7 @@ r.get(raiz+'/:id(\\d+)',w(async(req,res)=>{
    if((req.query.linea || ['retirar','compra','equipo','reasignar'].includes(accion))&&!l)throw E(404,'Recurso no disponible');
    return modal(req,res,'prep_form',{title:opciones[accion][1],accion,c,l,estados,destinos});
  }
- res.render('prep_detalle',{title:c.codigo+' · Cupo '+c.numero,nav:'preparacion',c,lineas,notas,destinos,estados,cancelada:cerrados.includes(c.estado)});
+ res.render('prep_detalle',{title:c.codigo+' · Cupo '+c.numero,nav:'preparacion',c,lineas,notas,destinos,estados,cancelada:c.sin_ingreso||cerrados.includes(c.estado)});
 }));
 r.post(raiz+'/:id(\\d+)/:accion',w(async(req,res)=>{
  const b=req.body,accion=req.params.accion,u=req.user;
@@ -84,7 +85,7 @@ r.post(raiz+'/:id(\\d+)/:accion',w(async(req,res)=>{
  try {await tx(async db=>{
  const c=(await db.query('select c.*,r.estado,r.codigo,r.empresa_id from prep_cupo c join requisicion r on r.id=c.req where c.id=$1 for update of r,c',[req.params.id])).rows[0];
  if(!c)throw E(404,'Cupo no encontrado');
- const cancelada=cerrados.includes(c.estado);
+ const cancelada=c.sin_ingreso||cerrados.includes(c.estado);
  if(cancelada && !['comentar','reasignar'].includes(accion))throw E(409,'La requisición está cancelada');
  let l;
  if(b.linea || ['retirar','compra','equipo','reasignar'].includes(accion)){
@@ -129,8 +130,8 @@ r.post(raiz+'/:id(\\d+)/:accion',w(async(req,res)=>{
  }
  case 'reasignar': {
    if(!cancelada||l.tipo!=='Equipo')throw E(409,'Solo equipos de una requisición cancelada');
-   const d=(await db.query('select c.id,c.req,c.numero,r.codigo,r.empresa_id,r.estado from prep_cupo c join requisicion r on r.id=c.req where c.id=$1 for update of c,r',[b.destino])).rows[0];
-   if(!d||cerrados.includes(d.estado))throw E(409,'Destino no disponible');
+   const d=(await db.query('select c.id,c.req,c.numero,c.sin_ingreso,r.codigo,r.empresa_id,r.estado from prep_cupo c join requisicion r on r.id=c.req where c.id=$1 for update of c,r',[b.destino])).rows[0];
+   if(!d||d.sin_ingreso||cerrados.includes(d.estado))throw E(409,'Destino no disponible');
    const cruce=d.empresa_id!==c.empresa_id;
    if(cruce&&b.cruce!=='on')throw E(400,'Confirma el cruce contable entre empresas');
    const motivo=texto(b.motivo,true);

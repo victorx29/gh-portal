@@ -14,11 +14,11 @@ async function tablero(u, reqId) {
   const cands = (await q(`select ca.*, c.nombre, c.email, c.cedula, c.nombre_provisional, cv.lectura, cv.lectura_error,
       (cv.lectura='pendiente' and cv.lectura_pedida_en < now() - interval '${LE.VENCE_MIN} minutes') lectura_vencida,
       case when cv.alertas_revisadas_en is null then jsonb_array_length(coalesce(cv.alertas,'[]')) else 0 end alertas
-    from candidatura ca join candidato c on c.id=ca.candidato_id left join cv_archivo cv on cv.id=ca.cv_archivo_id where ca.requisicion_id=$1 order by ca.correlativo`, [reqId])).rows;
+    from candidatura ca join candidato c on c.id=ca.candidato_id left join cv_archivo cv on cv.id=ca.cv_archivo_id where ca.requisicion_id=$1 and not exists(select 1 from relacion_laboral l where l.candidatura_id=ca.id and (l.confirmado_en is not null or l.estado='no_ingreso')) order by ca.correlativo`, [reqId])).rows;
   // Puntaje orientativo de la IA: ordena las tarjetas de cada columna (mayor primero); GH decide
   const pts = await IA.puntajes(reqId); cands.forEach(x => { const a = pts.get(x.id); x.ia = a || null; });
   cands.sort((a, b) => ((b.ia && b.ia.estado === 'listo' ? +b.ia.puntaje : -1) - (a.ia && a.ia.estado === 'listo' ? +a.ia.puntaje : -1)) || a.id - b.id);
-  const ing = (await q("select count(*)::int n from relacion_laboral where requisicion_id=$1 and estado<>'no_ingreso' and candidatura_id is not null",[reqId])).rows[0].n;
+  const ing = (await q("select count(*)::int n from relacion_laboral where requisicion_id=$1 and confirmado_en is not null and candidatura_id is not null",[reqId])).rows[0].n;
   const activas = new Set(pl.flujo.filter(e => e.clase !== 'exito').map(e => String(e.clave))), act = cands.filter(x => activas.has(String(x.etapa)));
   const resumen = { leyendo: act.filter(x => x.lectura === 'pendiente' && !x.lectura_vencida).length, fallas: act.filter(x => x.lectura === 'error' || x.lectura_vencida).length,
     alertas: act.filter(x => x.alertas > 0).length, sinCedula: act.filter(x => !x.cedula).length, sinLectura: act.filter(x => x.lectura === 'sin_lectura').length };
@@ -42,7 +42,7 @@ async function bandeja(u) {
     join perfil_version pv on pv.id=r.perfil_version_id join perfil pf on pf.id=pv.perfil_id
     where r.estado='seleccion' order by desde`)).rows;
   if (!R.length) return { reqs: [] };
-  const C = (await q(`select ca.requisicion_id, ca.etapa, cv.lectura, (cv.lectura='pendiente' and cv.lectura_pedida_en > now() - interval '${LE.VENCE_MIN} minutes') leyendo,
+  const C = (await q(`select ca.requisicion_id, ca.etapa, exists(select 1 from relacion_laboral l where l.candidatura_id=ca.id and l.confirmado_en is not null) confirmado, cv.lectura, (cv.lectura='pendiente' and cv.lectura_pedida_en > now() - interval '${LE.VENCE_MIN} minutes') leyendo,
       (cv.alertas_revisadas_en is null and jsonb_array_length(coalesce(cv.alertas,'[]')) > 0) alertas,
       (select a.estado from ia_analisis a where a.candidatura_id=ca.id and a.cv_archivo_id=ca.cv_archivo_id order by a.id desc limit 1) ia
     from candidatura ca left join cv_archivo cv on cv.id=ca.cv_archivo_id where ca.requisicion_id = any($1)`, [R.map(r => r.id)])).rows;
@@ -51,7 +51,7 @@ async function bandeja(u) {
     if (!pls.has(r.empresa_id)) pls.set(r.empresa_id, await PL.resolver(r.empresa_id, 'seleccion'));
     const pl = pls.get(r.empresa_id), L = C.filter(c => c.requisicion_id === r.id);
     const activas = pl.flujo.filter(e => e.clase !== 'exito'), act = L.filter(c => activas.some(e => String(e.clave) === String(c.etapa)));
-    r.ingresos = L.filter(c => pl.exito && String(c.etapa) === String(pl.exito.clave)).length;
+    r.ingresos = L.filter(c => c.confirmado).length;
     r.activos = act.length; r.analizados = act.filter(c => c.ia === 'listo').length;
     r.enCurso = act.filter(c => c.leyendo || c.ia === 'pendiente').length; r.alertas = act.filter(c => c.alertas).length;
     r.etapas = activas.map(e => ({ nombre: e.nombre, n: act.filter(c => String(c.etapa) === String(e.clave)).length })).filter(e => e.n);
@@ -168,9 +168,8 @@ async function avanzar(u, id,desde) {
       if (r.estado !== 'seleccion' || (await c.query("select count(*)::int n from relacion_laboral where requisicion_id=$1 and estado<>'no_ingreso'",[r.id])).rows[0].n >= r.plazas)
         throw E(409,'La requisición está cerrada o ya cubrió sus cupos');
       await EM.porIngresarC(c, u, { id }, cd, r);
-      const n = (await c.query("select count(*)::int n from relacion_laboral where requisicion_id=$1 and estado<>'no_ingreso' and candidatura_id is not null",[r.id])).rows[0].n;
-      const rpl = await PL.resolver(r.empresa_id, 'requisicion', c);
-      if (n >= r.plazas && r.estado !== rpl.exito.clave) await RS.cambiar(c, u, r, rpl.exito.clave, 'plazas_cubiertas');
+      await c.query(`update prep_cupo set candidatura=$2 where id=(select id from prep_cupo where req=$1 and candidatura is null and not sin_ingreso order by numero limit 1)
+        and not exists(select 1 from prep_cupo where candidatura=$2)`,[r.id,id]);
     }
   });
 }

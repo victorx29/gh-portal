@@ -6,6 +6,16 @@ const hacer = (fn, ok) => w(async (req, res) => {
   const cand = req.path.startsWith('/candidaturas/') ? id : /^\d+$/.test(String(req.body.cand || '')) ? +req.body.cand : null;
   res.redirect(reqId ? '/requisiciones/' + reqId + '/seleccion' + (cand ? '?modal=' + encodeURIComponent('/candidaturas/' + cand) : '') : '/pipeline');
 });
+r.get('/seleccion/historial-ingresos',w(async(req,res)=>{
+  if(!P.esGH(req.user)) throw E(403,'Solo Gestión Humana');
+  const id=req.query.req||null;
+  if(id&&!/^\d+$/.test(id)) throw E(400,'Requisición inválida');
+  const lista=(await require('../db').q(`select r.codigo,l.estado,l.fecha_ingreso,l.candidatura_id,l.traslado_origen,k.nombre,c.numero,u.nombre autor
+    from relacion_laboral l join requisicion r on r.id=l.requisicion_id join candidatura a on a.id=l.candidatura_id join candidato k on k.id=a.candidato_id
+    left join prep_cupo c on c.candidatura=a.id left join usuario u on u.id=coalesce(l.confirmado_por,l.cerrado_por)
+    where (l.confirmado_en is not null or l.estado='no_ingreso') and ($1::int is null or r.id=$1) order by l.confirmado_en desc nulls last,l.id desc`,[id])).rows;
+  res.render('ingresos_historial',{title:'Historial de ingresos',nav:'seleccion',lista});
+}));
 r.get('/seleccion', w(async (req, res) => res.render('seleccion_bandeja', { title: 'Selección', nav: 'seleccion', ...await S.bandeja(req.user) })));
 r.get('/requisiciones/:id/seleccion', w(async (req, res) => res.render('seleccion', { title: 'Selección', nav: 'seleccion', ...await S.tablero(req.user, +req.params.id) })));
 r.get('/requisiciones/:id/candidatos/nuevo', w(async (req, res) => { if (!P.esGH(req.user)) throw E(403, 'Solo Gestión Humana gestiona la selección');

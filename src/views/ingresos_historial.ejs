@@ -1,0 +1,4 @@
+<%- include('partials/head') %><div class="top"><div><a href="/seleccion">Volver a Selección</a><h1>Historial de ingresos por cupo</h1></div></div>
+<div class="tw"><table><thead><tr><th>Requisición</th><th>Cupo</th><th>Persona</th><th>Resultado</th><th>Fecha real</th><th>Registrado por</th></tr></thead><tbody>
+<% for(const l of lista){ %><tr><td><%= l.codigo %></td><td><%= l.numero||'Sin vínculo previo' %></td><td><a href="/candidaturas/<%= l.candidatura_id %>" data-modal><%= l.nombre %></a></td><td><%= l.estado==='no_ingreso'?'No ingresó':l.traslado_origen?'Traslado confirmado':'Ingreso confirmado' %></td><td><%= l.fecha_ingreso||'—' %></td><td><%= l.autor||'—' %></td></tr><% } %>
+</tbody></table><% if(!lista.length){ %><p class="empty">Todavía no hay ingresos cerrados.</p><% } %></div><%- include('partials/foot') %>

@@ -37,8 +37,16 @@ async function porIngresarC(c, u, ca, cd, r) {
 }
 
 // Relación de una candidatura (para la ficha del candidato)
-const deCandidatura = id => q(`select rl.*, z.codigo plaza_codigo, uc.nombre confirmado_por_nombre from relacion_laboral rl left join plaza z on z.id=rl.plaza_id
+const deCandidatura = id => q(`select rl.*, (select fecha from prep_cupo where candidatura=rl.candidatura_id) fecha_tentativa, z.codigo plaza_codigo, uc.nombre confirmado_por_nombre from relacion_laboral rl left join plaza z on z.id=rl.plaza_id
   left join usuario uc on uc.id=rl.confirmado_por where rl.candidatura_id=$1 order by rl.id desc limit 1`, [id]).then(r => r.rows[0] || null);
+
+async function cerrarRequisicion(c,u,reqId) {
+  if (!reqId) return;
+  const r=(await c.query('select * from requisicion where id=$1 for update',[reqId])).rows[0];
+  if (r.estado!=='seleccion') return;
+  const {n}=(await c.query('select count(distinct candidatura_id)::int n from relacion_laboral where requisicion_id=$1 and confirmado_en is not null',[reqId])).rows[0];
+  if(n>=r.plazas) await RS.cambiar(c,u,r,'ingreso','ingresos_confirmados',{confirmados:n});
+}
 
 // El ingreso externo y el traslado interno tienen confirmaciones independientes.
 // 0.9.3: con la ficha completa (datos del Listado y campos personalizados obligatorios); sin ella no se confirma.
@@ -72,6 +80,7 @@ async function confirmarIngreso(u, relId, b) {
     const tr = (await c.query('select campos from trabajador where id=$1', [rl.trabajador_id])).rows[0];
     await FI.guardarC(c, rl.trabajador_id, relId, datos, FI.leerCampos(defs, b, tr.campos, true));
     await hist(c, u, relId, 'ingreso', { fecha_ingreso: fecha, plaza: z && z.codigo });
+    await cerrarRequisicion(c,u,rl.requisicion_id);
     // Aviso para TI y GH (equipos, accesos, correo): sin datos personales sensibles
     const t = (await c.query('select nombres, apellidos, email from trabajador where id=$1', [rl.trabajador_id])).rows[0];
     await c.query('insert into evento_outbox(tipo,payload) values($1,$2)', ['ingreso.confirmado', { relacion_id: relId, requisicion_id: rl.requisicion_id,
@@ -102,6 +111,7 @@ async function confirmarTraslado(u,id,b) {
     await c.query("update relacion_laboral set estado='movido', fecha_egreso=$2::date-1,cerrado_por=$3,motivo_cierre='Traslado por selección interna' where id=$1",[a.id,b.fecha,u.id]);
     await c.query("update relacion_laboral set estado='activo',fecha_ingreso=$2,origen='traslado',reubicada_desde=$3,tipo_reubicacion='traslado',tipo_empleado=$4,ubicacion=$5,fecha_fin_contrato=$6,confirmado_por=$7,confirmado_en=now() where id=$1",[id,b.fecha,a.id,a.tipo_empleado,a.ubicacion,a.fecha_fin_contrato,u.id]);
     await hist(c,u,a.id,'movido',{destino:id,fecha:b.fecha});
+    await cerrarRequisicion(c,u,p.requisicion_id);
     await hist(c,u,id,'traslado',{origen:a.id,fecha:b.fecha});
   });
 }
@@ -119,6 +129,11 @@ async function noIngreso(u, relId, motivo, clasificacion) {
       await c.query('update candidatura set cierre_clasificacion=$2 where id=$1',[ca.id,cierre]);
     }
     await c.query(`update relacion_laboral set estado='no_ingreso', cerrado_por=$2, motivo_cierre=$3 where id=$1`, [relId, u.id, motivo]);
+    if(rl.requisicion_id && rl.candidatura_id){
+      const r=(await c.query('select * from requisicion where id=$1 for update',[rl.requisicion_id])).rows[0];
+      await c.query('update prep_cupo set sin_ingreso=true where candidatura=$1',[rl.candidatura_id]);
+      if(r.estado==='seleccion') await c.query('select prep_crear(r) from requisicion r where id=$1',[r.id]);
+    }
     await hist(c, u, relId, 'no_ingreso', { motivo });
   });
 }
