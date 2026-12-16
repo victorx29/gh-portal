@@ -1,7 +1,14 @@
 <%- include('partials/head') %>
 <div class="top"><div><h1>Preparación de ingresos</h1><p class="sub">Recursos por cupo de las requisiciones aprobadas</p></div></div>
 <nav class="tabs"><a class="tab<%= historial?'':' on' %>" href="/preparacion">Activos</a><a class="tab<%= historial?' on':'' %>" href="/preparacion?vista=historial">Historial de preparación</a></nav>
-<form class="filtros" method="get"><% if(historial){ %><input type="hidden" name="vista" value="historial"><% } %><div><label for="q">Requisición GH, número ERP o serial</label><input id="q" name="q" value="<%= filtro %>"></div><button class="btn s">Buscar</button><% if(filtro){ %><a class="btn" href="/preparacion">Limpiar</a><% } %></form>
+<form class="filtros prep-busqueda" method="get">
+  <% if(historial){ %><input type="hidden" name="vista" value="historial"><% } %>
+  <div><label for="q">Requisición GH, número ERP o serial</label><input id="q" name="q" value="<%= filtro %>"></div>
+  <div class="row prep-busqueda-acciones">
+    <button class="btn s" type="submit">Buscar</button>
+    <% if(filtro){ %><a class="btn g" href="/preparacion">Limpiar</a><% } %>
+  </div>
+</form>
 <div class="board">
 <% for(const grupo of ['Pendiente','En preparación','Listo','Cancelada']) { const grupoLista=lista.filter(c=>c.grupo===grupo); %>
 <section class="col"><div class="ch"><%= grupo %><span><%= grupoLista.length %></span></div>
