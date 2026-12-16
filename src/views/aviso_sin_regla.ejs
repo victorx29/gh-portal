@@ -1,5 +1,5 @@
 <div class="mh"><h2>Notificar al candidato</h2><button class="btn" data-close>Cerrar</button></div>
 <div class="caja-b">
 <p><%= mensaje %></p>
-<a class="btn" href="/config/notificaciones">Abrir configuración de notificaciones</a>
+<% if(configurar){ %><a class="btn" href="/config/notificaciones">Abrir configuración de notificaciones</a><% } %>
 </div>

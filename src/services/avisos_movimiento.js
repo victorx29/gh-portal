@@ -65,11 +65,12 @@ function cita(b,prefijo) {
   return Object.keys(datos).length?datos:null;
 }
 
-async function registrar(c,id,u,destino,b) {
+async function registrar(c,id,u,destino,b,idsTareas=null) {
   const tareas=(await c.query(`update aviso_tarea t set recordar=false from aviso_regla a
     where a.id=t.regla and a.version=t.version and a.tablero='seleccion' and a.destino='candidato'
       and a.etapa=$2 and a.dias=0 and t.entidad=$1 and t.estado='pendiente'
-    returning t.id,a.id regla,a.canal,a.version`,[id,destino])).rows;
+      and ($3::int[] is null or t.id=any($3))
+    returning t.id,a.id regla,a.canal,a.version`,[id,destino,idsTareas])).rows;
   if(b.notificar_etapa!=='on')return;
   const seleccion=tareas.filter(r=>b['aviso_'+r.regla+'_canal']);
   if(!seleccion.length)throw E(400,'Elige al menos un canal habilitado');
@@ -95,4 +96,27 @@ async function registrar(c,id,u,destino,b) {
   }
 }
 
-module.exports={analizada,vista,registrar,completarTelefono,cita};
+async function registrarManual(c,id,u,b) {
+  const token=String(b.solicitud_aviso||'');
+  if(b.notificar_etapa!=='on'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(token))
+    throw E(400,'Abre el aviso y confirma el envío');
+  // Serializa la confirmación y el cambio de etapa de una misma candidatura.
+  const {rows:[ca]}=await c.query(`select ca.etapa,r.id req,r.estado from candidatura ca
+    join requisicion r on r.id=ca.requisicion_id where ca.id=$1 for update of ca,r`,[id]);
+  if(!ca||ca.estado!=='seleccion'||ca.etapa!==b.etapa)
+    throw E(409,'La etapa o la requisición cambió. Abre el aviso de nuevo');
+  const duplicado=await c.query(`select 1 from historial where entidad='candidatura' and entidad_id=$1
+    and accion='aviso.manual' and detalle->>'solicitud'=$2 limit 1`,[String(id),token]);
+  if(duplicado.rowCount)return ca.req;
+  const seleccionadas=(await reglas(c,ca.etapa)).filter(a=>b['aviso_'+a.id+'_canal']);
+  if(!seleccionadas.length)throw E(400,'Elige un canal de la regla de esta etapa');
+  const {rows:tareas}=await c.query(`insert into aviso_tarea(regla,version,entidad,req,vence,recordar)
+    select id,version,$1,$2,now(),false from aviso_regla where id=any($3::int[]) returning id`,
+    [id,ca.req,seleccionadas.map(a=>a.id)]);
+  await registrar(c,id,u,ca.etapa,b,tareas.map(t=>t.id));
+  await c.query(`insert into historial(usuario_id,entidad,entidad_id,accion,detalle)
+    values($1,'candidatura',$2,'aviso.manual',$3)`,[u.id,String(id),{solicitud:token,tareas:tareas.map(t=>t.id)}]);
+  return ca.req;
+}
+
+module.exports={analizada,vista,registrar,registrarManual,completarTelefono,cita};

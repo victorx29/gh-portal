@@ -1,0 +1,11 @@
+<div class="mh"><h2>Notificar al candidato</h2><button class="btn" data-close>Cerrar</button></div>
+<div class="caja-b">
+<p><strong><%= etapa.nombre %></strong> · <%= codigo %></p>
+<% if(enviado){ %><p class="flash wa">n8n ya recibió un aviso de esta etapa. Si confirmas, se registrará un envío nuevo.</p><% } %>
+<form method="post" action="/candidaturas/<%= id %>/invitar">
+<input type="hidden" name="_csrf" value="<%= csrf %>">
+<input type="hidden" name="etapa" value="<%= etapa.clave %>">
+<input type="hidden" name="solicitud_aviso" value="<%= solicitudAviso %>">
+<%- include('partials/aviso_movimiento',{aviso,accion:'Confirmar',soloAviso:true}) %>
+</form>
+</div>

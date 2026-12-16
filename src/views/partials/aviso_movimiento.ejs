@@ -1,6 +1,8 @@
 <div data-aviso-mov data-accion="<%= accion %>">
 <% if(aviso.reglas.length && aviso.permitido){ %>
-<label class="chk"><input type="checkbox" name="notificar_etapa" data-aviso-elegir>¿Quieres notificar al candidato?</label>
+<% if(typeof soloAviso!=='undefined'&&soloAviso){ %>
+<input type="checkbox" name="notificar_etapa" data-aviso-elegir checked hidden>
+<% }else{ %><label class="chk"><input type="checkbox" name="notificar_etapa" data-aviso-elegir>¿Quieres notificar al candidato?</label><% } %>
 <div data-aviso-opciones hidden>
 <% for(const regla of aviso.reglas){ const p='aviso_'+regla.id+'_'; %>
 <section class="caja caja-b" data-aviso-regla>

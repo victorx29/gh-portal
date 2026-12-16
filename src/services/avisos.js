@@ -80,10 +80,16 @@ function firma(a){
 }
 async function preparar(c,e){
   const p=e.payload;
+  if(p.reenvio_de&&p.tarea){
+    const anterior=(await c.query(`select a.tablero,a.destino,a.etapa,ca.etapa etapa_actual
+      from aviso_tarea t join aviso_regla a on a.id=t.regla
+      left join candidatura ca on ca.id=t.entidad and ca.requisicion_id=t.req where t.id=$1`,[p.tarea])).rows[0];
+    if(!anterior||anterior.tablero==='seleccion'&&anterior.destino==='candidato'&&anterior.etapa!==anterior.etapa_actual)return null;
+  }
   if(e.tipo==='aviso.whatsapp')return require('./avisos_whatsapp').preparar(c,p.tarea);
   if(e.tipo==='aviso.etapa'){
-    const actual=await require('./avisos_etapa').preparar(c,p.tarea);
-    if(!actual||actual.estado!=='encolado'||actual.firma!==p.firma)return null;
+    const actual=await require('./avisos_etapa').preparar(c,p.tarea,!!p.reenvio_de);
+    if(!actual||actual.estado!==(p.reenvio_de?'enviado':'encolado')||actual.firma!==p.firma)return null;
     if(!actual.datos.para.length)throw Error('Falta el correo del área');
     return {...actual.datos,...actual.correoEditado,...actual.camposCorreo};
   }

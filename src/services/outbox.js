@@ -26,7 +26,7 @@ async function despachar() {
         const r = await fetch(destino(e.tipo), { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': cfg.n8n.key, ...mensaje.headers },
           body: JSON.stringify({ id: e.id, tipo: e.tipo, payload:datos }), signal: AbortSignal.timeout(8000) });
         if (!r.ok) throw new Error('HTTP ' + r.status);
-        if(e.tipo==='aviso.etapa')await c.query("update aviso_tarea set estado='enviado',actualizado=now() where id=$1",[e.payload.tarea]);
+        if(e.tipo==='aviso.etapa'&&!e.payload.reenvio_de)await c.query("update aviso_tarea set estado='enviado',actualizado=now() where id=$1",[e.payload.tarea]);
         await c.query('update evento_outbox set enviado_en=now() where id=$1', [e.id]);
       } catch (x) {
         await c.query('update evento_outbox set intentos=intentos+1, ultimo_error=$2 where id=$1', [e.id, String(x.message).slice(0, 300)]);

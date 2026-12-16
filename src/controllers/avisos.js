@@ -3,6 +3,9 @@ const {q,tx}=require('../db');
 const {E,w,modal,flash}=require('../util');
 const {esGH}=require('../services/perm');
 const avisos=require('../services/avisos');
+const {randomUUID}=require('crypto');
+const PL=require('../services/pipelines');
+const MOV=require('../services/avisos_movimiento');
 const ruta='/config/notificaciones';
 const invitacion='/candidaturas/:id(\\d+)/invitar';
 r.use([ruta,invitacion],(req,res,next)=>esGH(req.user)?next():next(E(403,'Solo Gestión Humana')));
@@ -19,7 +22,7 @@ r.get(ruta,w(async(req,res)=>{
   const {rows:borradoresWhatsApp}=await require('../services/avisos_whatsapp').borradores();
   const {rows:sedesAviso}=await q('select * from aviso_sede order by nombre');
   res.render('avisos',{borradoresWhatsApp,sedesAviso,etapaReglas,nombres:etapas.tableros,destinatarios:etapas.destinos,porRevisar:await etapas.pendientes(),title:'Notificaciones',nav:'config',sub:'avisos',anteriores,registro,
-    eventos:avisos.eventos,reglas,conectado:!!(process.env.N8N_WEBHOOK_AVISOS_URL && process.env.N8N_API_KEY)});
+    eventos:avisos.eventos,reglas,solicitudAviso:randomUUID(),conectado:!!(process.env.N8N_WEBHOOK_AVISOS_URL && process.env.N8N_API_KEY)});
 }));
 r.post(ruta+'/avisos/:id(\\d{1,18})/reintentar',w(async(req,res)=>{
   const id=req.params.id;
@@ -33,6 +36,31 @@ r.post(ruta+'/avisos/:id(\\d{1,18})/reintentar',w(async(req,res)=>{
     return true;
   });
   flash(req,enCola?'ok':'err',enCola?'Aviso en cola para reintento':'Este aviso ya cambió de estado y no se puede reintentar');
+  res.redirect(ruta);
+}));
+
+r.post(ruta+'/avisos/:id(\\d{1,18})/reenviar',w(async(req,res)=>{
+  const id=req.params.id,token=String(req.body.solicitud_aviso||'');
+  if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(token))throw E(400,'Actualiza el registro de avisos');
+  try{
+    await tx(async c=>{
+      const anterior=(await c.query(`select tipo,payload from evento_outbox where id=$1 and tipo like 'aviso.%'
+        and enviado_en is not null and cancelado_en is null for update`,[id])).rows[0];
+      if(!anterior)throw E(409,'Este aviso aún no está disponible para reenviar');
+      if((await c.query(`select 1 from evento_outbox where payload->>'reenvio_de'=$1 and
+        (payload->>'solicitud_reenvio'=$2 or (enviado_en is null and cancelado_en is null)) limit 1`,[id,token])).rowCount)
+        throw E(409,'Este reenvío ya está registrado');
+      const payload={...anterior.payload,reenvio_de:id,solicitud_reenvio:token};
+      if(!await avisos.preparar(c,{tipo:anterior.tipo,payload}))throw E(409,'El aviso original ya no es válido para reenviar');
+      const {rows:[nuevo]}=await c.query('insert into evento_outbox(tipo,payload) values($1,$2) returning id',[anterior.tipo,payload]);
+      await c.query(`insert into historial(usuario_id,entidad,entidad_id,accion,detalle)
+        values($1,'evento_outbox',$2,'aviso.reenviar',$3)`,[req.user.id,String(nuevo.id),{original:id}]);
+    });
+    flash(req,'ok','Nuevo envío registrado para n8n');
+  }catch(error){
+    if(!error.status||error.status>=500)throw error;
+    flash(req,'err',error.message);
+  }
   res.redirect(ruta);
 }));
 
@@ -74,8 +102,29 @@ r.get(invitacion,w(async(req,res)=>{
         or t.estado in ('encolado','enviado') and a.canal='ambos' and wa.estado is distinct from 'encolado')
     order by t.vence,t.id limit 1`,[id]);
   if(rows[0]?.vencida)return res.redirect(ruta+'/etapas/'+rows[0].id);
-  modal(req,res,'aviso_sin_regla',{title:'Notificar al candidato',
-    mensaje:rows.length?'El aviso de esta etapa aparecerá al vencer su plazo.':'No hay un aviso pendiente para el candidato en esta etapa.'});
+  const title='Notificar al candidato';
+  if(rows.length)return modal(req,res,'aviso_sin_regla',{title,configurar:false,
+    mensaje:'El aviso de esta etapa estará disponible cuando se cumpla el plazo de la regla.'});
+  const {rows:[ca]}=await q(`select ca.etapa,r.empresa_id,r.codigo,r.estado from candidatura ca
+    join requisicion r on r.id=ca.requisicion_id where ca.id=$1`,[id]);
+  if(!ca)throw E(404,'Candidatura no encontrada');
+  if(ca.estado!=='seleccion')return modal(req,res,'aviso_sin_regla',{title,configurar:false,mensaje:'La requisición ya no está en selección.'});
+  const etapa=(await PL.resolver(ca.empresa_id,'seleccion')).etapas.find(e=>e.clave===ca.etapa);
+  const aviso=etapa&&await MOV.vista({query:q},id,etapa);
+  if(!aviso?.reglas.length)return modal(req,res,'aviso_sin_regla',{title,configurar:true,
+    mensaje:'Esta etapa no tiene una regla activa de envío inmediato para el candidato.'});
+  if(!aviso.permitido||!aviso.email)return modal(req,res,'aviso_sin_regla',{title,configurar:false,
+    mensaje:'Revisa el correo y el permiso de contacto en la ficha del candidato.'});
+  const {rowCount}=await q(`select 1 from aviso_tarea t join aviso_regla a on a.id=t.regla
+    join evento_outbox e on e.payload->>'tarea'=t.id::text and e.tipo in ('aviso.etapa','aviso.whatsapp')
+    where t.entidad=$1 and a.tablero='seleccion' and a.destino='candidato' and a.etapa=$2
+      and e.enviado_en is not null limit 1`,[id,ca.etapa]);
+  modal(req,res,'aviso_manual',{title,id,etapa,aviso,codigo:ca.codigo,enviado:!!rowCount,solicitudAviso:randomUUID()});
 }));
-r.post(invitacion,(req,res,next)=>next(E(409,'Abre Notificar al candidato para cargar la regla de la etapa.')));
+r.post(invitacion,w(async(req,res)=>{
+  const id=+req.params.id;
+  const reqId=await tx(c=>MOV.registrarManual(c,id,req.user,req.body));
+  flash(req,'ok','Aviso registrado para n8n');
+  res.redirect('/requisiciones/'+reqId+'/seleccion?modal='+encodeURIComponent('/candidaturas/'+id));
+}));
 module.exports=r;

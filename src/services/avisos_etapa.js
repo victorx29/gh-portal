@@ -50,14 +50,14 @@ async function guardar(u,b){
     await c.query("insert into historial(usuario_id,entidad,entidad_id,accion,detalle) values($1,'aviso_regla',$2,'guardar',$3)",[u.id,String(regla.id),{tablero,etapa,destino,manual,dias}]);
   });
 }
-async function preparar(c,id){
+async function preparar(c,id,incluirEnviado=false){
   const x=(await c.query(`select t.id,t.entidad,t.req,t.version,t.estado,t.correo_editado,t.vence<=now() vencida,a.tablero,a.etapa clave,a.destino,a.correos,a.canal,a.asunto,a.mensaje,a.manual,a.dias,
     r.codigo requisicion,r.estado situacion,r.empresa_id,coalesce(e.razon_social,e.nombre) empresa,f.nombre cargo,
     u.nombre solicitante,case when u.activo then u.email end solicitante_email,g.gh,g.compras,g.tecnologia
     from aviso_tarea t join aviso_regla a on a.id=t.regla and a.version=t.version and a.activa
     join requisicion r on r.id=t.req join usuario u on u.id=r.solicitante_id join empresa e on e.id=r.empresa_id
     join perfil_version v on v.id=r.perfil_version_id join perfil f on f.id=v.perfil_id cross join aviso_grupo g
-    where t.id=$1 and t.estado in ('pendiente','encolado')`,[id])).rows[0];
+    where t.id=$1 and (t.estado in ('pendiente','encolado') or ($2 and t.estado='enviado'))`,[id,incluirEnviado])).rows[0];
   if(!x||!x.vencida)return null;
   let ruta='/pipeline?abrir='+x.req;
   x.etapa=x.clave;
