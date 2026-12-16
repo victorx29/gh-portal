@@ -299,7 +299,8 @@ async function prepararAviso(c, { documento_id, dias }) {
   if (!d) return null;
   const destinatarios = await destinatariosC(c);
   if (!destinatarios.length) return null;
-  return { documento_id, fecha_vencimiento: d.fecha_vencimiento, dias, destinatarios, url: rutaFicha(d.trabajador_id) };
+  const para=[...new Set(destinatarios.map(d=>d.email).filter(require('./avisos').valido))];
+  return { documento_id, fecha_vencimiento: d.fecha_vencimiento, dias, destinatarios, para, url: rutaFicha(d.trabajador_id) };
 }
 
 module.exports = { EXTENSIONES, RECORDATORIOS, MAX_FISICO_MB, ESTADOS, ROLES_AVISO, EVENTO, persona, documento, categorias, configuracion, datosFicha, postulado, descargarOrigen,

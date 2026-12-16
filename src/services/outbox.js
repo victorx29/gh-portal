@@ -1,6 +1,7 @@
 const { tx } = require('../db'), cfg = require('../config'), expediente = require('./expediente'), EVT = require('./seleccion_eventos');
 // Destino de cada evento: la lectura de CV (cv.leer) a su flujo; el análisis (cv.*) al flujo de IA o, si no hay, al general; el resto al general
 const avisos=require('./avisos');
+const { prepararPayload } = require('./n8n_payload');
 const destino = tipo => tipo.startsWith('aviso.') ? process.env.N8N_WEBHOOK_AVISOS_URL : ['cv.leer','cv.elegible.leer'].includes(tipo) ? cfg.n8n.urlLectura : tipo.startsWith('cv.') ? (cfg.n8n.urlIa || cfg.n8n.url) : cfg.n8n.url;
 async function despachar() {
   // Solo se toman los eventos que tienen destino configurado: los demás esperan (no gastan intentos)
@@ -21,8 +22,9 @@ async function despachar() {
           continue;
         }
         const mensaje = EVT.despacho(e,payload);
+        const datos = prepararPayload(e, mensaje.payload, Boolean(mensaje.headers['x-gh-event-token']));
         const r = await fetch(destino(e.tipo), { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': cfg.n8n.key, ...mensaje.headers },
-          body: JSON.stringify({ id: e.id, tipo: e.tipo, payload:mensaje.payload }), signal: AbortSignal.timeout(8000) });
+          body: JSON.stringify({ id: e.id, tipo: e.tipo, payload:datos }), signal: AbortSignal.timeout(8000) });
         if (!r.ok) throw new Error('HTTP ' + r.status);
         if(e.tipo==='aviso.etapa')await c.query("update aviso_tarea set estado='enviado',actualizado=now() where id=$1",[e.payload.tarea]);
         await c.query('update evento_outbox set enviado_en=now() where id=$1', [e.id]);

@@ -21,6 +21,21 @@ r.get(ruta,w(async(req,res)=>{
   res.render('avisos',{borradoresWhatsApp,sedesAviso,etapaReglas,nombres:etapas.tableros,destinatarios:etapas.destinos,porRevisar:await etapas.pendientes(),title:'Notificaciones',nav:'config',sub:'avisos',anteriores,registro,
     eventos:avisos.eventos,reglas,conectado:!!(process.env.N8N_WEBHOOK_AVISOS_URL && process.env.N8N_API_KEY)});
 }));
+r.post(ruta+'/avisos/:id(\\d{1,18})/reintentar',w(async(req,res)=>{
+  const id=req.params.id;
+  const enCola=await tx(async c=>{
+    const anterior=(await c.query(`select intentos from evento_outbox where id=$1 and tipo like 'aviso.%'
+      and enviado_en is null and cancelado_en is null and ultimo_error is not null for update`,[id])).rows[0];
+    if(!anterior)return false;
+    await c.query('update evento_outbox set intentos=0,ultimo_error=null where id=$1',[id]);
+    await c.query(`insert into historial(usuario_id,entidad,entidad_id,accion,detalle)
+      values($1,'evento_outbox',$2,'aviso.reintentar',$3)`,[req.user.id,id,{intentos_previos:anterior.intentos}]);
+    return true;
+  });
+  flash(req,enCola?'ok':'err',enCola?'Aviso en cola para reintento':'Este aviso ya cambió de estado y no se puede reintentar');
+  res.redirect(ruta);
+}));
+
 function correos(s){
   const lista=String(s||'').toLowerCase().split(/[,;\s]+/).filter(Boolean);
   if(!lista.every(avisos.valido))throw E(400,'Revisa las direcciones de correo');

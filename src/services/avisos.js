@@ -17,13 +17,16 @@ async function emitir(c,tipo,datos){
   await c.query('insert into evento_outbox(tipo,payload) values($1,$2)',['aviso.'+tipo,datos]);
 }
 async function interno(c,req,tipo,ruta,areas=[],directos=[]){
-  const r=(await c.query(`select r.codigo,r.empresa_id,u.email,u.activo from requisicion r join usuario u on u.id=r.solicitante_id where r.id=$1`,[req])).rows[0];
+  const r=(await c.query(`select r.codigo,r.empresa_id,u.nombre solicitante,u.email,u.activo,f.nombre cargo
+    from requisicion r join usuario u on u.id=r.solicitante_id
+    join perfil_version v on v.id=r.perfil_version_id join perfil f on f.id=v.perfil_id where r.id=$1`,[req])).rows[0];
   if(!r)return;
   const reglas=await config(c);
   if(!reglas.activos.includes(tipo))return;
   const lista=areas.flatMap(a=>a==='solicitante'?(r.activo?[r.email]:[]):reglas[a]);
   const para=[...new Set([...lista,...directos].filter(valido).map(x=>x.toLowerCase()))];
-  await emitir(c,tipo,{empresa:r.empresa_id,codigo:r.codigo,para,asunto:eventos[tipo]+' · '+r.codigo,
+  const nombre=areas.includes('solicitante')&&para.length===1&&para[0]===r.email?.toLowerCase()?r.solicitante:null;
+  await emitir(c,tipo,{empresa:r.empresa_id,codigo:r.codigo,cargo:r.cargo,nombre,para,asunto:eventos[tipo]+' · '+r.codigo,
     texto:'Accede al Portal GH con tus credenciales para consultar el detalle.',url:url(ruta)});
 }
 async function recursos(c,cupo,tipo){
@@ -52,7 +55,7 @@ async function cambio(c,r,est,base){
   }
 }
 async function vista(c,id){
-  const a=(await c.query(`select a.id,a.requisicion_id,k.nombre,k.email,k.consentimiento_en,k.nombre_provisional,
+  const a=(await c.query(`select a.id,a.requisicion_id,k.nombre,k.email,k.consentimiento_en,k.nombre_provisional,r.codigo,
     e.id empresa_id,coalesce(e.razon_social,e.nombre) empresa,f.nombre cargo,
     exists(select 1 from elegible el where el.candidato_id=k.id and el.estado='no_contactar') bloqueado,
     exists(select 1 from evento_outbox where tipo='aviso.invitacion' and payload->>'candidatura'=a.id::text and cancelado_en is null) invitado
@@ -82,16 +85,26 @@ async function preparar(c,e){
     const actual=await require('./avisos_etapa').preparar(c,p.tarea);
     if(!actual||actual.estado!=='encolado'||actual.firma!==p.firma)return null;
     if(!actual.datos.para.length)throw Error('Falta el correo del área');
-    return {...actual.datos,...actual.correoEditado};
+    return {...actual.datos,...actual.correoEditado,...actual.camposCorreo};
   }
   const reglas=await config(c);
   if(!reglas.activos.includes(e.tipo.slice(6)))return null;
   if(!p.para.length)throw Error('Falta destinatario en la configuración corporativa');
+  let codigo=p.codigo, cargo=p.cargo, nombre=p.nombre;
   if(e.tipo==='aviso.invitacion'){
     const a=await vista(c,p.candidatura);
     if(a.error||a.email!==p.para[0]||a.empresa_id!==p.empresa)return null;
-  }else if(!/^https?:\/\//.test(p.url))throw Error('Configura PORTAL_URL');
+    ({codigo,cargo,nombre}=a);
+  }else{
+    if(!/^https?:\/\//.test(p.url))throw Error('Configura PORTAL_URL');
+    if(!cargo&&codigo){
+      const r=(await c.query(`select f.nombre cargo from requisicion r
+        join perfil_version v on v.id=r.perfil_version_id join perfil f on f.id=v.perfil_id
+        where r.codigo=$1 and r.empresa_id=$2`,[codigo,p.empresa])).rows[0];
+      cargo=r?.cargo;
+    }
+  }
   const {para,asunto,texto,url}=p;
-  return {para,asunto,texto,url};
+  return {para,asunto,texto,url,...(codigo?{codigo_requisicion:codigo}:{}),...(cargo?{cargo}:{}),...(nombre?{nombre}:{})};
 }
 module.exports={eventos,config,valido,interno,recursos,porCandidato,cambio,vista,firma,invitar,preparar};

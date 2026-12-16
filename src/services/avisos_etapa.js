@@ -95,7 +95,10 @@ async function preparar(c,id){
   const datos={para:para.filter(valido),asunto:render(x.asunto).replace(/[\r\n]/g,' '),texto:render(x.mensaje)};
   if(x.destino!=='candidato')datos.url=x.enlace_portal;
   const firma=require('crypto').createHash('sha256').update(JSON.stringify(datos)).digest('hex');
-  return {datos,firma,correoEditado:x.correo_editado,manual:x.manual,estado:x.estado,codigo:x.requisicion,etapa:x.etapa,destino:x.destino};
+  // Conserva la firma previa para los avisos ya en cola.
+  const nombre = x.destino==='candidato' ? x.nombre_candidato : x.destino==='solicitante' ? x.solicitante : null;
+  const camposCorreo = { cargo:x.cargo,codigo_requisicion:x.requisicion,...(nombre ? {nombre} : {}) };
+  return {datos,firma,camposCorreo,correoEditado:x.correo_editado,manual:x.manual,estado:x.estado,codigo:x.requisicion,etapa:x.etapa,destino:x.destino};
 }
 async function procesar(c,id,u,b){
   const tarea=(await c.query("select id from aviso_tarea where id=$1 and estado='pendiente' and vence<=now() for update",[id])).rows[0];
