@@ -14,7 +14,7 @@ function numero(valor) {
 async function contexto(c, id) {
   return (await c.query(`select t.estado, t.vence<=now() as vencida, r.codigo, a.whatsapp,
     ca.etapa, d.id candidato_id, d.nombre, d.email, d.telefono, f.nombre cargo, coalesce(e.razon_social,e.nombre) empresa,
-    coalesce(et.nombre, a.etapa) nombre_etapa,
+    a.tablero pipeline,a.etapa etapa_codigo,coalesce(et.nombre, a.etapa) nombre_etapa,
     w.texto, w.estado estado_whatsapp,
     (d.consentimiento_en is not null and not d.nombre_provisional and r.estado='seleccion'
       and (ca.etapa not in ('rechazado','rechazada','descartado') or ca.etapa=a.etapa)
@@ -71,7 +71,8 @@ async function preparar(c,id) {
   const aprobado = (await c.query('select telefono from aviso_whatsapp where tarea=$1',[id])).rows[0]?.telefono;
   if (!aprobado || numero(t.telefono) !== aprobado) return null;
   return { canal:'whatsapp', destinatario_tipo:'candidato', telefono:aprobado, texto:t.texto,
-    nombre:t.nombre, cargo:t.cargo, codigo_requisicion:t.codigo };
+    nombre:t.nombre, cargo:t.cargo, codigo_requisicion:t.codigo,
+    pipeline:t.pipeline, etapa_codigo:t.etapa_codigo, etapa_nombre:t.nombre_etapa };
 }
 
 function borradores() {

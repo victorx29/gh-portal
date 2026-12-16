@@ -102,6 +102,7 @@ async function preparar(c,id,incluirEnviado=false){
   const tipo=x.destino==='correo'?'correo_especifico':x.destino;
   const personalizado=['candidato','solicitante'].includes(x.destino);
   const camposCorreo = { cargo:x.cargo,codigo_requisicion:x.requisicion,...(nombre ? {nombre} : {}),
+    pipeline:x.tablero,etapa_codigo:x.clave,etapa_nombre:x.etapa,
     ...(personalizado&&x.solicitante ? {nombre_solicitante:x.solicitante} : {}),
     ...(personalizado&&x.nombre_candidato_confirmado ? {nombre_candidato:x.nombre_candidato_confirmado} : {}),
     ...clasificarCorreo([{destinatario_tipo:tipo,para:datos.para,nombre}]) };

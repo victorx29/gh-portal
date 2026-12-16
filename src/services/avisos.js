@@ -111,7 +111,8 @@ async function preparar(c,e){
   if(!p.para.length)throw Error('Falta destinatario en la configuración corporativa');
   const {para,asunto,texto,url}=p;
   let codigo=p.codigo, cargo=p.cargo, nombre=p.nombre, nombreSolicitante=p.nombre_solicitante, nombreCandidato;
-  let emailSolicitante;
+  let emailSolicitante, etapaTecnica='Entrevista técnica';
+  const eventoTecnico=['aviso.entrevista','aviso.evaluacion'].includes(e.tipo);
   const tipo=destinosHistoricos[e.tipo.slice(6)]||'interno';
   if(e.tipo==='aviso.invitacion'){
     const a=await vista(c,p.candidatura);
@@ -122,17 +123,22 @@ async function preparar(c,e){
     if(!/^https?:\/\//.test(url))throw Error('Configura PORTAL_URL');
     const entrevista=e.tipo==='aviso.entrevista';
     const paraSolicitante=tipo==='solicitante'||p.destinatarios_por_tipo?.some(g=>g.destinatario_tipo==='solicitante');
-    if(codigo&&(!cargo||entrevista||paraSolicitante&&!nombreSolicitante)){
+    if(codigo&&(!cargo||eventoTecnico||paraSolicitante&&!nombreSolicitante)){
       // Los avisos de entrevista antiguos guardaban el vínculo a la candidatura en su ruta.
       const candidatura=entrevista?String(p.candidatura||url.match(/\/candidaturas\/(\d+)\/evaluaciones\/entrevista_tecnica(?:[?#].*)?$/)?.[1]||''):null;
       const r=(await c.query(`select f.nombre cargo,u.nombre solicitante,u.email solicitante_email,
-        case when not k.nombre_provisional then k.nombre end candidato
+        case when not k.nombre_provisional then k.nombre end candidato,
+        case when $4 then (select e.nombre from etapa e join pipeline p on p.id=e.pipeline_id
+          where p.tipo='seleccion' and e.activa and e.clave='entrevista_tecnica'
+            and (p.empresa_id=r.empresa_id or p.empresa_id is null)
+          order by p.empresa_id nulls last limit 1) end etapa_tecnica
         from requisicion r join perfil_version v on v.id=r.perfil_version_id join perfil f on f.id=v.perfil_id
         join usuario u on u.id=r.solicitante_id
         left join candidatura a on a.requisicion_id=r.id and a.id::text=$3
         left join candidato k on k.id=a.candidato_id
-        where r.codigo=$1 and r.empresa_id=$2`,[codigo,p.empresa,candidatura])).rows[0];
+        where r.codigo=$1 and r.empresa_id=$2`,[codigo,p.empresa,candidatura,eventoTecnico])).rows[0];
       cargo ||= r?.cargo;
+      etapaTecnica=r?.etapa_tecnica||etapaTecnica;
       if(paraSolicitante){
         nombreSolicitante ||= r?.solicitante;
         emailSolicitante=r?.solicitante_email?.toLowerCase();
@@ -149,6 +155,7 @@ async function preparar(c,e){
   if(clasificacion.destinatario_tipo==='solicitante')nombre ||= clasificacion.destinatarios_por_tipo[0]?.nombre;
   return {para,asunto,texto,url,...clasificacion,...(codigo?{codigo_requisicion:codigo}:{}),...(cargo?{cargo}:{}),
     ...(nombre?{nombre}:{}),...(nombreSolicitante?{nombre_solicitante:nombreSolicitante}:{}),
-    ...(nombreCandidato?{nombre_candidato:nombreCandidato}:{})};
+    ...(nombreCandidato?{nombre_candidato:nombreCandidato}:{}),
+    ...(eventoTecnico?{pipeline:'seleccion',etapa_codigo:'entrevista_tecnica',etapa_nombre:etapaTecnica}:{})};
 }
 module.exports={eventos,config,valido,interno,recursos,porCandidato,cambio,vista,firma,invitar,preparar};
