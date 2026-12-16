@@ -1,33 +1,47 @@
-<% const fd = s => !s ? '—' : new Date(s).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }); %>
-<div class="mh"><div><h2>Resumen general · <%= r.codigo %></h2><p class="sub"><%= r.cargo %> · <%= listos.length %> candidato<%= listos.length === 1 ? '' : 's' %> con análisis listo</p></div><button type="button" class="btn" data-close>Cerrar</button></div>
-<p class="flash" role="note"><span><b>La IA no decide.</b> Compara los análisis de los CV frente al perfil y propone una terna orientativa, basada solo en esos datos. Decide Gestión Humana.</span></p>
-<% avisos.forEach(a => { %><p class="flash err" role="alert"><span><%= a %></span></p><% }) %>
-<section class="caja"><div class="caja-h"><h3>Comparativo</h3><span class="chip"><%= listos.length %> con análisis listo</span></div><div class="caja-b">
-<% if (listos.length) { %><div class="tw"><table><tr><th>Candidato</th><th>Etapa</th><th>Puntaje</th><% columnas.forEach(c => { %><th><%= c.nombre %></th><% }) %><th>Brechas</th><th>Alertas</th></tr>
-<% listos.forEach(x => { %><tr><td><a href="/candidaturas/<%= x.id %>" data-modal2 style="white-space:nowrap"><%= x.codigo %></a><br><small><%= x.nombre %></small></td><td><%= x.etapa_nombre %></td><td><b><%= x.puntaje.toFixed(0) %>/100</b></td>
-<% columnas.forEach(c => { const v = x.porCriterio[c.clave]; %><td><%= v == null ? '—' : v + '/5' %></td><% }) %><td><%= x.n_brechas %></td><td><%= x.n_alertas ? x.n_alertas : '—' %></td></tr><% }) %></table></div>
-<% } else { %><p class="empty">Todavía no hay candidatos con análisis listo.</p><% } %>
-<% if (resto.length) { %><p class="sub">Sin análisis listo de su CV actual: <%= resto.map(x => x.codigo + (x.ia_estado === 'pendiente' ? ' (en curso)' : x.ia_estado === 'error' ? ' (falló)' : '')).join(', ') %>.</p><% } %>
-<% if (fuera) { %><p class="sub"><%= fuera %> candidatura<%= fuera > 1 ? 's' : '' %> rechazada<%= fuera > 1 ? 's' : '' %> o ingresada<%= fuera > 1 ? 's' : '' %> no se compara<%= fuera > 1 ? 'n' : '' %>.</p><% } %>
+<% const fd=s=>s?new Date(s).toLocaleString('es-VE',{timeZone:'America/Caracas',dateStyle:'short',timeStyle:'short'}):'—';
+const candidatos=new Map(filas.map(x=>[x.codigo,x])); const hechos=resumenes.filter(s=>s.estado!=='pendiente'||s.vencido);
+const ultimo=resumenes.find(s=>s.estado==='listo'); %>
+<div class="mh"><div><h2>Resumen de selección · <%= r.codigo %></h2><p class="sub"><%= r.cargo %></p></div><button type="button" class="btn" data-close>Cerrar</button></div>
+<section class="caja"><div class="caja-h"><h3>Avance por etapa</h3></div><div class="caja-b row">
+<% for(const e of etapas){ %><span class="chip"><%= e.nombre %> · <strong><%= e.cantidad %></strong></span><% } %>
 </div></section>
-<section class="caja"><div class="caja-h"><h3>Resumen y terna de la IA</h3></div><div class="caja-b">
-<% if (pendiente) { %><p class="flash" role="status"><span class="o-mini" aria-hidden="true"></span><span>Generando el resumen. El tablero avisa cuando llegue.</span></p>
-<% } else if (r.estado === 'seleccion') { %><form method="post" action="/requisiciones/<%= r.id %>/resumen" class="act" data-confirm="La IA compara los análisis listos de <%= listos.length %> candidatos (solo sus números, sin nombres ni datos personales) y propone una terna orientativa. El resumen queda guardado." data-ok="Generar"><input type="hidden" name="_csrf" value="<%= csrf %>">
-<button class="btn p"<%= puedePedir ? '' : ' disabled' %>>Generar resumen con IA</button><% if (!puedePedir) { %> <span class="sub">Hacen falta al menos <%= MIN_CANDIDATOS %> candidatos con análisis listo.</span><% } %></form><% } %>
-<% const ver = (s, abierto) => { %>
-<p class="sub"><%= fd(s.recibido_en || s.solicitado_en) %> · pedido por <%= s.solicitado_por_nombre || '—' %> · instrucciones del resumen v<%= s.prompt_version %><%= s.modelo ? ' · ' + s.modelo : '' %> · compara <%= s.incluidos.map(i => i.codigo).join(', ') %></p>
-<% if (s.estado === 'error' || s.vencido) { %><p class="flash err" role="alert"><span>El resumen falló: <%= s.vencido ? 'n8n no respondió' : s.error %></span></p>
-<% } else if (s.estado === 'listo') { const R = s.resultado; %>
-<% if (s.desactualizado) { %><p class="flash err" role="status"><span>Hay análisis nuevos o distintos desde este resumen: genera otro para incluirlos.</span></p><% } %>
+<section class="caja"><div class="caja-h"><h3>Comparativo integral</h3><span class="chip">Rúbrica v<%= rubrica.version %> · mínimo <%= rubrica.minimo %>/100</span></div><div class="caja-b">
+<% for(const aviso of avisos){ %><p class="flash wa"><%= aviso %></p><% } %>
+<% if(filas.length){ %><div class="tw"><table><thead><tr><th>Candidato</th><th>Etapa</th><th>CV (<%= rubrica.cv %> %)</th><th>Entrevista (<%= rubrica.entrevista %> %)</th><th>Psicotécnico (<%= rubrica.psicotecnico %> %)</th><th>Nota</th></tr></thead><tbody>
+<% for(const x of filas){ const i=x.integral; %><tr>
+<td><a href="/candidaturas/<%= x.id %>" data-modal2><%= x.codigo %></a><br><%= x.nombre %></td><td><%= x.etapa_nombre %></td>
+<% for(const c of i.componentes){ const estado=c.id==='psicotecnico'?x.evaluaciones.psicotecnico?.resultado:c.id==='entrevista'?x.evaluaciones.entrevista_tecnica?.resultado:x.ia_estado; %>
+<td><% if(c.nota!=null){ %><%= c.nota %>/100<br><small><%= c.aporte %> de <%= c.peso %> puntos</small><% }else{ %><%= {error:'Falló',apto:'Apto registrado',no_apto:'No apto registrado',listo:'Registrado'}[estado]||'Pendiente' %><% } %></td><% } %>
+<td><strong><%= i.cobertura?i.puntos+' puntos':'Por evaluar' %></strong><br><small><%= i.cobertura %> % evaluado</small>
+<% if(i.bajoMinimo){ %><br><span class="chip w">Bajo el mínimo sugerido</span><% } %></td></tr><% } %>
+</tbody></table></div><% }else{ %><p class="empty">Todavía no hay candidaturas.</p><% } %>
+</div></section>
+<section class="caja"><div class="caja-h"><h3>Resumen y terna orientativa</h3></div><div class="caja-b">
+<p class="sub">El portal calcula la nota. La IA explica la evidencia y propone una terna. Gestión Humana decide.</p>
+<% if(pendiente){ %><p class="flash" role="status"><span class="o-mini" aria-hidden="true"></span>Generando el resumen. El tablero avisa cuando llegue.</p>
+<% }else if(r.estado==='seleccion'&&puedePedir){ %>
+<form method="post" action="/requisiciones/<%= r.id %>/resumen" class="act" data-confirm="Se guardará un nuevo resumen con el avance y las evaluaciones disponibles." data-ok="Generar">
+<input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn p"><%= ultimo?'Generar nuevo resumen con IA':'Generar resumen con IA' %></button></form><% } %>
+<% if(ultimo&&(cambios?.length||rubricaCambio)){ %><p class="flash wa">Hay cambios desde el último resumen generado. La tabla ya muestra el estado actual.</p><% } %>
+<% const mostrar=s=>{ %>
+<p class="sub">Resumen #<%= s.id %> · <%= fd(s.recibido_en||s.solicitado_en) %> · <%= s.solicitado_por_nombre||'—' %><%= s.contexto?' · Rúbrica v'+s.contexto.rubrica.version:'' %></p>
+<% if(s.estado!=='listo'){ %><p class="flash err"><%= s.error||'El resumen quedó sin respuesta.' %></p><% }else{ const R=s.resultado; %>
 <p><%= R.resumen %></p>
-<% if (R.terna.length) { const pts = Object.fromEntries(s.incluidos.map(i => [i.codigo, Number(i.puntaje)])), minT = Math.min(...R.terna.map(t => pts[t.candidato] ?? 0));
-  const fueraT = s.incluidos.filter(i => !R.terna.some(t => t.candidato === i.codigo) && Number(i.puntaje) > minT); %><h4>Terna orientativa (no es una decisión: decide Gestión Humana)</h4>
-<% if (fueraT.length) { %><p class="flash err" role="note"><span>Ojo: la terna no sigue el orden de los puntajes. Fuera de ella hay candidatos con más puntaje: <%= fueraT.map(i => i.codigo + ' (' + Number(i.puntaje).toFixed(0) + ')').join(', ') %>. Revisa el porqué antes de usarla.</span></p><% } %><ol><% R.terna.forEach(t => { const n = nombres[t.candidato]; %><li><b><%= t.candidato %></b><%= n ? ' · ' + n.nombre : '' %><%= pts[t.candidato] != null ? ' · ' + pts[t.candidato].toFixed(0) + '/100' : '' %> — <%= t.motivo %></li><% }) %></ol><% } %>
-<% if (R.verificar.length) { %><details<%= abierto ? ' open' : '' %>><summary>Qué verificar en las entrevistas (<%= R.verificar.length %>)</summary><ul><% R.verificar.forEach(v => { %><li><%= v %></li><% }) %></ul></details><% } %>
-<% if (R.alertas.length) { %><details open><summary>Alertas (<%= R.alertas.length %>)</summary><ul><% R.alertas.forEach(v => { %><li><%= v %></li><% }) %></ul></details><% } %>
+<% if(R.terna?.length){ %><h4>Terna propuesta</h4><ol><% for(const t of R.terna){ const c=candidatos.get(t.candidato), x=s.incluidos.find(i=>i.codigo===t.candidato); %>
+<li><strong><%= c?.nombre||t.candidato %></strong><% if(x?.integral){ %> · <%= x.integral.puntos %> puntos · <%= x.integral.cobertura %> % evaluado<% }else if(x?.puntaje!=null){ %> · CV <%= x.puntaje %>/100<% } %><br><%= t.motivo %></li><% } %></ol>
+<% }else{ %><p class="sub">Este resumen quedó sin terna propuesta.</p><% } %>
+<% for(const [nombre,lista] of [['Qué verificar',R.verificar],['Alertas',R.alertas]]){ if(lista?.length){ %><details><summary><%= nombre %></summary><ul><% for(const a of lista){ %><li><%= a %></li><% } %></ul></details><% } } %>
+<% if(s.contexto?.anterior){ %><h4>Resumen anterior · #<%= s.contexto.anterior.id %></h4><p><%= s.contexto.anterior.resumen %></p>
+<% const previa=s.contexto.anterior.terna||[], actual=(R.terna||[]).map(t=>t.candidato);
+const entran=actual.filter(c=>!previa.includes(c)), salen=previa.filter(c=>!actual.includes(c)); %>
+<% if(entran.length||salen.length){ %><p>Terna · <%= entran.length?'Entran '+entran.join(', ')+' · ':'' %><%= salen.length?'Salen '+salen.join(', '):'' %></p><% } %>
+<% if(s.contexto.anterior.rubrica!=null&&s.contexto.anterior.rubrica!==s.contexto.rubrica.version){ %><p class="sub">Cambió la versión de la rúbrica integral.</p><% } %>
+<h4>Cambios desde ese resumen</h4>
+<% if(s.contexto.cambios?.length){ %><ul><% for(const c of s.contexto.cambios){ %><li><%= c.codigo %> · <%= c.cambio %></li><% } %></ul>
+<% }else{ %><p class="sub"><%= s.contexto.cambios?'Sin cambios registrados.':'El resumen anterior se generó con el formato previo.' %></p><% } %>
+<% } %>
 <% } %>
 <% }; %>
-<% const hechos = resumenes.filter(s => !(s.estado === 'pendiente' && !s.vencido)); %>
-<% if (hechos.length) { ver(hechos[0], true); } else if (!pendiente) { %><p class="sub">Aún no se ha generado ningún resumen para esta requisición.</p><% } %>
-<% if (hechos.length > 1) { %><details><summary>Resúmenes anteriores (<%= hechos.length - 1 %>)</summary><% hechos.slice(1).forEach(s => { %><div class="blk"><% ver(s, false); %></div><% }) %></details><% } %>
+<% if(ultimo){ mostrar(ultimo); }else if(!pendiente){ %><p class="sub">Aún no hay un resumen generado para esta requisición.</p><% } %>
+<% const historial=hechos.filter(s=>s.id!==ultimo?.id); if(historial.length){ %><details><summary>Historial de resúmenes (<%= historial.length %>)</summary><% for(const s of historial){ %><div class="blk"><% mostrar(s); %></div><% } %></details><% } %>
 </div></section>

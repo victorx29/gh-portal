@@ -8,13 +8,13 @@ r.get('/requisiciones/:id(\\d{1,9})/evaluaciones-tecnicas',w(async(req,res)=>{
 }));
 r.get(C+'/evaluaciones',w(async(req,res)=>modal(req,res,'evaluacion_historial',{title:'Historial de selección',nav:'elegibles',...await EV.historial(req.user,+req.params.id)})));
 r.get(C+'/evaluaciones'+T,w(async(req,res)=>modal(req,res,'evaluacion_form',{title:EV.ETAPAS[req.params.etapa].nombre,nav:'pipeline',
-  ...await EV.detalle(req.user,+req.params.id,req.params.etapa,req.query.v)})));
+  ...await EV.detalle(req.user,+req.params.id,req.params.etapa,req.query.v,req.query.rubrica==='vigente')})));
 r.get(C+'/evaluaciones'+T+'/formato.pdf',w(async(req,res)=>{
   const d=await EV.detalle(req.user,+req.params.id,req.params.etapa,req.query.v);
   const b=await EV.pdf({...d,preguntas:[]});
   res.attachment(d.a.postulacion+'-'+d.etapa+'.pdf').type('application/pdf').send(b);
 }));
-const {q}=require('../db'),{E}=require('../util'),P=require('../services/perm');
+const {q}=require('../db'),{E}=require('../util'),P=require('../services/perm'),PC=require('../services/seleccion_puntaje');
 const destinoPdf=req=>destino(req)+'/formato.pdf';
 r.get(C+'/evaluaciones'+T+'/descargar',w(async(req,res)=>modal(req,res,'evaluacion_descargar',{title:'Descargar ficha de entrevista',nav:'pipeline',base:destinoPdf(req),...await EV.detalle(req.user,+req.params.id,req.params.etapa,req.query.v)})));
 r.post(C+'/evaluaciones'+T+'/formato.pdf',w(async(req,res)=>{
@@ -56,6 +56,7 @@ r.get(C+'/evaluaciones'+T+'/archivos/:archivo(\\d+)',w(async(req,res)=>{
 }));
 r.post(C+'/evaluaciones'+T,hacer(req=>EV.guardar(req.user,+req.params.id,req.params.etapa,req.body),'Evaluación guardada',destino));
 r.get(CONFIG,w(async(req,res)=>res.render('config_evaluaciones',{title:'Formatos de evaluación',nav:'config',sub:'elegibles',
-  plantillas:await EV.plantillas(req.user),tipos:EV.ETAPAS})));
+  plantillas:await EV.plantillas(req.user),tipos:EV.ETAPAS,rubrica:await PC.rubrica()})));
+r.post(CONFIG+'/rubrica-integral',hacer(req=>PC.guardarRubrica(req.user,req.body),'Rúbrica integral guardada',CONFIG));
 r.post(CONFIG+T,hacer(req=>EV.configurar(req.user,req.params.etapa,req.body),'Nueva versión de formato guardada',CONFIG));
 module.exports=r;

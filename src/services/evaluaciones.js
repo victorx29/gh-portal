@@ -1,4 +1,5 @@
 const { q,tx } = require('../db'), P = require('./perm'), PL = require('./pipelines'), { E } = require('../util');
+const PC=require('./seleccion_puntaje');
 const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
 
 const ETAPAS = {
@@ -8,9 +9,10 @@ const ETAPAS = {
 const ESTADOS = { apto:'Apto',no_apto:'No apto',pendiente:'Pendiente' };
 const texto = (v,n=1500) => String(v ?? '').replace(/\u0000/g,'').trim().slice(0,n);
 const base = `select ca.id,ca.etapa,ca.codigo postulacion, r.id req_id,r.codigo requisicion,r.solicitante_id,r.estado estado_req,r.empresa_id,
-  c.nombre,c.cedula,el.formacion, el.nombres,el.apellidos,el.profesion,el.experiencia,p.nombre cargo
+  c.nombre,c.cedula,el.formacion, el.nombres,el.apellidos,el.profesion,el.experiencia,p.nombre cargo,un.nombre area
   from candidatura ca join requisicion r on r.id=ca.requisicion_id join candidato c on c.id=ca.candidato_id
-  join perfil_version pv on pv.id=r.perfil_version_id join perfil p on p.id=pv.perfil_id left join elegible el on el.candidato_id=c.id`;
+  join perfil_version pv on pv.id=r.perfil_version_id join perfil p on p.id=pv.perfil_id left join elegible el on el.candidato_id=c.id
+  left join unidad un on un.id=r.unidad_id`;
 async function acceso(c,u,id,etapa,editar=false) {
   if (!Object.hasOwn(ETAPAS,etapa)) throw E(404,'Evaluación no encontrada');
   const a = (await c.query(base+' where ca.id=$1'+(editar?' for update of ca,r':''),[id])).rows[0];
@@ -30,7 +32,7 @@ async function lista(u,req) {
     select 1 from seleccion_evaluacion e where e.candidatura_id=ca.id and e.etapa='entrevista_tecnica')) order by ca.id`, [req])).rows;
   return { r,a };
 }
-async function detalle(u,id,etapa,version) {
+async function detalle(u,id,etapa,version,usarVigente=false) {
   const a = await acceso({query:q},u,id,etapa);
   if (!a.gh) delete a.cedula;
   const h = (await q(`select e.*,us.nombre autor from seleccion_evaluacion e left join usuario us on us.id=e.autor_id
@@ -38,14 +40,17 @@ async function detalle(u,id,etapa,version) {
   if (!a.editable && !h.length && !P.esGH(u)) throw E(404,'Evaluación no disponible');
   const v = version ? h.find(x=>String(x.id)===String(version)) : h[0];
   if (version && !v) throw E(404,'Versión no encontrada');
-  const plantilla = v?.plantilla || (await q('select etapa,version,criterios from seleccion_plantilla where etapa=$1',[etapa])).rows[0];
+  const vigente=(await q('select etapa,version,criterios,ponderacion from seleccion_plantilla where etapa=$1',[etapa])).rows[0];
+  const puedeCambiarRubrica=etapa==='entrevista_tecnica'&&!!v&&a.editable&&v.id===h[0]?.id&&v.plantilla.version!==vigente.version;
+  const cambioRubrica=puedeCambiarRubrica&&!version&&usarVigente;
+  const plantilla = cambioRubrica?vigente:v?.plantilla||vigente;
   const analisis = etapa==='entrevista_tecnica' ? (await q(`select id,resultado->'preguntas' preguntas
     from ia_analisis where candidatura_id=$1 and cv_archivo_id=(select cv_archivo_id from candidatura where id=$1) and estado='listo' order by id desc limit 1`,[id])).rows[0] : null;
   const preguntas=analisis?.preguntas;
   const adjuntos=(await q('select id,nombre,creado_en from seleccion_archivo where candidatura_id=$1 and etapa=$2 order by id desc',[id,etapa])).rows;
   const psicotecnica=etapa==='psicotecnico' && (await q("select id from seleccion_archivo where candidatura_id is null and etapa='psicotecnico' order by id desc limit 1")).rows[0];
   const sugeridas=(await q('select d.preguntas,d.creado_en,u.nombre autor from seleccion_descarga d join usuario u on u.id=d.usuario_id where candidatura_id=$1 and etapa=$2 order by d.id desc',[id,etapa])).rows;
-  return { a,h,v,plantilla, adjuntos,psicotecnica,sugeridas,analisisId:analisis?.id,etapa, tipo:ETAPAS[etapa], estados:ESTADOS, preguntas:Array.isArray(preguntas)?preguntas.filter(x=>typeof x==='string').slice(0,10):[] };
+  return { a,h,v,plantilla,puedeCambiarRubrica,cambioRubrica,notaPonderada:cambioRubrica?null:PC.entrevista(plantilla,v?.respuestas), adjuntos,psicotecnica,sugeridas,analisisId:analisis?.id,etapa, tipo:ETAPAS[etapa], estados:ESTADOS, preguntas:Array.isArray(preguntas)?preguntas.filter(x=>typeof x==='string').slice(0,10):[] };
 }
 async function plantillas(u) {
   if (!P.esGH(u)) throw E(403,'Solo Gestión Humana configura las plantillas');
@@ -53,6 +58,22 @@ async function plantillas(u) {
 }
 async function configurar(u,etapa,b) {
   if (!P.esGH(u) || !Object.hasOwn(ETAPAS,etapa)) throw E(403,'Solo Gestión Humana configura la plantilla');
+  if(etapa==='entrevista_tecnica'){
+    await tx(async c=>{
+      const actual=(await c.query('select version,ponderacion from seleccion_plantilla where etapa=$1 for update',[etapa])).rows[0];
+      if(String(actual.version)!==String(b.version))throw E(409,'La plantilla cambió. Actualiza la página');
+      const filas=actual.ponderacion.map((fila,i)=>({
+        bloque:fila.bloque,nombre:texto(b['nombre'+i],160),peso:PC.entero(b['peso'+i],'Peso del criterio'),indicador:texto(b['indicador'+i],500)
+      }));
+      if(filas.some(f=>!f.nombre||!f.indicador)||filas.reduce((s,f)=>s+f.peso,0)!==100)
+        throw E(400,'Completa los criterios e indicadores. Sus pesos deben sumar exactamente 100 %');
+      await c.query('update seleccion_plantilla set criterios=$2,ponderacion=$3,version=version+1,actualizado_por=$4,actualizado_en=now() where etapa=$1',
+        [etapa,JSON.stringify(filas.map(f=>f.nombre)),JSON.stringify(filas),u.id]);
+      await c.query(`insert into historial(usuario_id,entidad,entidad_id,accion,detalle) values($1,'seleccion_plantilla',$2,'guardar',$3)`,
+        [u.id,etapa,{version:actual.version+1}]);
+    });
+    return;
+  }
   const cs = texto(b.criterios,5000).split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
   if (cs.length>24 || cs.some(x=>x.length>160)) throw E(400,'Máximo 24 criterios de 160 caracteres');
   await q('update seleccion_plantilla set criterios=$2,version=version+1,actualizado_por=$3,actualizado_en=now() where etapa=$1',
@@ -64,7 +85,8 @@ async function guardar(u,id,etapa,b) {
     const pl = await PL.resolver(a.empresa_id,'seleccion',c), et=pl.etapas.find(e=>e.clave===etapa && e.clase==='normal');
     if (!et) throw E(400,'La etapa ya no está activa');
     const anterior = (await c.query('select * from seleccion_evaluacion where candidatura_id=$1 and etapa=$2 order by id desc limit 1',[id,etapa])).rows[0];
-    const plantilla = anterior?.plantilla || (await c.query('select etapa,version,criterios from seleccion_plantilla where etapa=$1',[etapa])).rows[0];
+    const usarVigente=etapa==='entrevista_tecnica'&&b.usar_rubrica==='on';
+    const plantilla = !usarVigente&&anterior?.plantilla || (await c.query('select etapa,version,criterios,ponderacion from seleccion_plantilla where etapa=$1',[etapa])).rows[0];
     if (String(anterior?.id || '')!==String(b.anterior || '') || String(plantilla.version)!==String(b.version || ''))
       throw E(409,'La evaluación o el formato cambió. Abre de nuevo la ficha.');
     if (!Object.hasOwn(ESTADOS,b.resultado)) throw E(400,'Selecciona el resultado');
@@ -78,6 +100,12 @@ async function guardar(u,id,etapa,b) {
     });
     const respuestas={ items, fecha: texto(b.fecha,10), profesion:texto(b.profesion,150), experiencia:texto(b.experiencia,150),
       preguntas:texto(b.preguntas,2500), motivo:texto(b.motivo,500) };
+    if(etapa==='entrevista_tecnica'&&plantilla.ponderacion){
+      if(!['','presencial','virtual','telefonica'].includes(String(b.modalidad_entrevista||'')))throw E(400,'Revisa la modalidad de entrevista');
+      Object.assign(respuestas,{modalidad_entrevista:texto(b.modalidad_entrevista,20),disponibilidad:texto(b.disponibilidad,200),
+        cargo_entrevistador:texto(b.cargo_entrevistador,160),fortalezas:texto(b.fortalezas,1500),brechas:texto(b.brechas,1500),
+        expectativa_salarial:texto(b.expectativa_salarial,200)});
+    }
     if (respuestas.fecha && (!/^\d{4}-\d{2}-\d{2}$/.test(respuestas.fecha) || !Number.isFinite(Date.parse(respuestas.fecha)) ||
         new Date(respuestas.fecha).toISOString().slice(0,10)!==respuestas.fecha)) throw E(400,'La fecha de evaluación no es válida');
     if (b.resultado==='no_apto' && !respuestas.motivo) throw E(400,'Indica el motivo si el resultado es No apto');
@@ -125,7 +153,7 @@ async function entrevista(d) {
   function nueva() {
     page=doc.addPage([595,842]);
     y=799;
-    escribir('APB-GHU-FO-006    REV.00    Jun-24',41,27,8,fuerte);
+    escribir(d.plantilla.ponderacion?'APB-GHU-FO-006    REV.01    Propuesta GH':'APB-GHU-FO-006    REV.00    Jun-24',41,27,8,fuerte);
     escribir(a.requisicion+'   /   '+a.postulacion,225,27,8);
     escribir('Página '+doc.getPageCount(),502,27,8);
   }
@@ -154,7 +182,7 @@ async function entrevista(d) {
     lineas.forEach((ls,i)=>{
       page.drawRectangle({x:left,y:y-h,width:anchos[i],height:h,borderColor:tinta,borderWidth:.85,...(header?{color:gris}:{})});
       ls.forEach((l,j)=>{
-        const margen=centrar||i>0&&anchos.length===6?(anchos[i]-font.widthOfTextAtSize(l,10))/2:7;
+        const margen=centrar||i>0&&anchos.length===6&&anchos[i]<65?(anchos[i]-font.widthOfTextAtSize(l,10))/2:7;
         escribir(l,left+margen,y-16-j*13,10,font);
       });
       left+=anchos[i];
@@ -164,6 +192,53 @@ async function entrevista(d) {
   const titulo=t=>fila([t],[513],26,true,true);
   function parrafo(v) {
     for(const linea of envolver(v,490,normal,10))fila([linea]);
+  }
+  if(d.plantilla.ponderacion){
+    nueva();
+    page.drawRectangle({x:41,y:y-38,width:513,height:38,color:rgb(.11,.21,.35)});
+    escribir('EVALUACIÓN DE ENTREVISTA TÉCNICA Y POR COMPETENCIAS',49,y-23,12,fuerte,rgb(1,1,1));
+    y-=38;
+    titulo('DATOS DEL CANDIDATO Y DEL PROCESO');
+    const modalidad={presencial:'Presencial',virtual:'Virtual',telefonica:'Telefónica'};
+    fila(['Apellidos y nombres: '+a.nombre,'Fecha: '+(x.fecha||'_______'),'Modalidad: '+(modalidad[x.modalidad_entrevista]||'_______')],[255,120,138]);
+    fila(['Cédula / ID: '+(a.gh&&a.cedula||'_______'),'Edad: _______','Años de experiencia en el área: '+(x.experiencia||'_______')],[200,91,222]);
+    fila(['Profesión / Formación: '+(x.profesion||a.profesion||a.formacion?.titulo||'_______'),'Cargo: '+a.cargo,'Área / Gerencia: '+(a.area||'_______')],[175,169,169]);
+    fila(['Entrevistador: '+(d.v?.autor||'_______'),'Cargo: '+(x.cargo_entrevistador||'_______'),'Disponibilidad: '+(x.disponibilidad||'_______')],[175,169,169]);
+    y-=10;
+    const anchos=[100,153,39,47,51,123];
+    const cabecera=()=>fila(['Competencia','Indicadores observables','Peso','Nota 1–5','Pond.','Evidencia'],anchos,25,true);
+    titulo('EVALUACIÓN POR COMPETENCIAS Y CRITERIOS TÉCNICOS');
+    fila(['Califica de 1 (no cumple) a 5 (sobresaliente). Registra hechos observables.']);
+    for(const [bloque,nombre] of [['tecnico','IDONEIDAD TÉCNICA Y DEL CARGO'],['conductual','COMPETENCIAS CONDUCTUALES']]){
+      const indices=d.plantilla.ponderacion.map((f,i)=>f.bloque===bloque?i:-1).filter(i=>i>=0);
+      if(y<150)nueva();
+      titulo(nombre+' ('+indices.reduce((s,i)=>s+d.plantilla.ponderacion[i].peso,0)+' %)');
+      cabecera();
+      for(const i of indices){
+        if(y<140){nueva();cabecera();}
+        const f=d.plantilla.ponderacion[i],it=x.items?.[i],n=it?.puntaje;
+        fila([f.nombre,f.indicador,f.peso+' %',n??'—',n==null?'—':(n*f.peso/100).toFixed(2),it?.evidencia||''],anchos,43);
+      }
+    }
+    const nota=PC.entrevista(d.plantilla,d.v?.respuestas);
+    if(y<195)nueva();
+    titulo('RESULTADO PONDERADO DE LA ENTREVISTA · '+(nota==null?'Pendiente de evaluación':nota.toFixed(2)+' de 5'));
+    titulo('SÍNTESIS Y DECISIÓN');
+    fila(['Fortalezas: '+(x.fortalezas||'')],[513],32);
+    fila(['Brechas / riesgos: '+(x.brechas||'')],[513],32);
+    fila(['Observaciones: '+(d.v?.comentario||''),'Expectativa salarial: '+(x.expectativa_salarial||'')],[340,173],36);
+    fila(['Decisión: '+(ESTADOS[d.v?.resultado]||'Pendiente'),'Motivo si no avanza: '+(x.motivo||'')],[190,323],33);
+    if(y<100)nueva();
+    fila(['Firma del entrevistador','Validado por Gestión Humana','Aprobado por Gerencia solicitante'],[171,171,171],60);
+    if(x.preguntas||d.preguntas?.length){
+      nueva();
+      if(d.preguntas?.length){
+        titulo('ANEXO · PREGUNTAS SUGERIDAS POR IA');
+        d.preguntas.forEach((p,i)=>{parrafo((i+1)+'. '+p);fila([''],[513],31);});
+      }
+      if(x.preguntas){titulo('PREGUNTAS APLICADAS Y RESPUESTAS');parrafo(x.preguntas);}
+    }
+    return Buffer.from(await doc.save());
   }
   nueva();
   page.drawRectangle({x:41,y:y-42,width:513,height:42,borderColor:tinta,borderWidth:1});

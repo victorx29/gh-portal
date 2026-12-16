@@ -1,4 +1,5 @@
 const { q, tx } = require('../db'), P = require('./perm'), PL = require('./pipelines'), RS = require('./requisiciones'), EM = require('./empleados'), IA = require('./ia'), FI = require('./ficha'), LE = require('./lectura'), { E } = require('../util');
+const PC=require('./seleccion_puntaje');
 const ghOnly = u => { if (!P.esGH(u)) throw E(403, 'Solo Gestión Humana gestiona la selección'); };
 const histC = (c, u, id, accion, detalle) => c.query('insert into historial(usuario_id,entidad,entidad_id,accion,detalle) values($1,$2,$3,$4,$5)', [u.id, 'candidatura', String(id), accion, detalle || {}]);
 const EL = require('./elegibles'), EVT = require('./seleccion_eventos'), MOV = require('./avisos_movimiento');
@@ -16,7 +17,8 @@ async function tablero(u, reqId) {
       case when cv.alertas_revisadas_en is null then jsonb_array_length(coalesce(cv.alertas,'[]')) else 0 end alertas
     from candidatura ca join candidato c on c.id=ca.candidato_id left join cv_archivo cv on cv.id=ca.cv_archivo_id where ca.requisicion_id=$1 and not exists(select 1 from relacion_laboral l where l.candidatura_id=ca.id and (l.confirmado_en is not null or l.estado='no_ingreso')) order by ca.correlativo`, [reqId])).rows;
   // Puntaje orientativo de la IA: ordena las tarjetas de cada columna (mayor primero); GH decide
-  const pts = await IA.puntajes(reqId); cands.forEach(x => { const a = pts.get(x.id); x.ia = a || null; });
+  const pts = await IA.puntajes(reqId), rubrica=await PC.rubrica(), evaluaciones=await PC.evidencias({query:q},cands.map(x=>x.id));
+  cands.forEach(x => {x.ia=pts.get(x.id)||null;x.integral=PC.calcular(rubrica,x.ia,evaluaciones.get(x.id));});
   cands.sort((a, b) => ((b.ia && b.ia.estado === 'listo' ? +b.ia.puntaje : -1) - (a.ia && a.ia.estado === 'listo' ? +a.ia.puntaje : -1)) || a.id - b.id);
   const ing = (await q("select count(*)::int n from relacion_laboral where requisicion_id=$1 and confirmado_en is not null and candidatura_id is not null",[reqId])).rows[0].n;
   const activas = new Set(pl.flujo.filter(e => e.clase !== 'exito').map(e => String(e.clave))), act = cands.filter(x => activas.has(String(x.etapa)));
@@ -96,7 +98,9 @@ async function detalle(u, id) {
   const dup = !ca.cedula && ca.lectura_datos && ca.lectura_datos.duplicado_de ? (await q('select id, nombre, cedula from candidato where id=$1', [ca.lectura_datos.duplicado_de])).rows[0] || null : null;
   const lecturaVencida = ca.lectura === 'pendiente' && ca.lectura_pedida_en < new Date(Date.now() - LE.VENCE_MIN * 60000);
   const documentosFaltantes = ingreso?.estado === 'por_ingresar' ? await require('./expediente').faltanObligatoriosC({ query: q }, ingreso.trabajador_id) : [];
-  return { cierre:pl.cierre, EXT: LE.EXT, dup, lecturaVencida, lecturaOk: LE.configurada(), ca, et, activa, siguiente: nxt, registro, bloqueos, otras, empleado, ingreso, ia: await IA.ultimo(id), ficha, documentosFaltantes, motivosCierre: await EL.motivos(),
+  const ia=await IA.ultimo(id), rubrica=await PC.rubrica(), evaluaciones=await PC.evidencias({query:q},[id]);
+  const puntajeIntegral=PC.calcular(rubrica,ia?.cv_archivo_id===ca.cv_archivo_id?ia:null,evaluaciones.get(id));
+  return { puntajeIntegral,cierre:pl.cierre, EXT: LE.EXT, dup, lecturaVencida, lecturaOk: LE.configurada(), ca, et, activa, siguiente: nxt, registro, bloqueos, otras, empleado, ingreso, ia, ficha, documentosFaltantes, motivosCierre: await EL.motivos(),
     cat: ficha ? await FI.catalogos() : null, defsEmp: ficha ? await FI.campos('empleado') : [], defsCand: await FI.campos('candidato'), mostrar: FI.mostrar };
 }
 // Campos personalizados del candidato (GH)

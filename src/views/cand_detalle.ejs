@@ -3,6 +3,7 @@
 <% const al = ca.alertas || [], pendAl = al.length && !ca.alertas_revisadas_en; %>
 <p class="act"><% if(user.prep?.includes("ver") && user.prep.includes("gh") && user.roles.some(r=>["gh","superadmin"].includes(r.rol)) && ca.etapa!=="rechazado"){ %><a class="btn s" data-modal2 href="/preparacion/confirmar/<%= ca.id %>">Activar ingreso</a><% } %><a href="/candidaturas/<%= ca.id %>/evaluaciones" data-modal2 class="btn">Historial de selección</a>
 <% if (['entrevista_tecnica','psicotecnico'].includes(ca.etapa)) { %><a href="/candidaturas/<%= ca.id %>/evaluaciones/<%= ca.etapa %>" data-modal2 class="btn s">Evaluar y descargar formato</a><% } %></p>
+<%- include('partials/seleccion_puntaje',{puntajeIntegral}) %>
 <section class="caja"><div class="caja-h"><h3>Datos del candidato</h3></div><div class="caja-b">
 <table class="kv"><tr><th>Correo</th><td><%= ca.email || '—' %></td></tr><tr><th>Teléfono</th><td><%= ca.telefono || '—' %></td></tr><tr><th>Cédula</th><td><%= ca.cedula || '—' %></td></tr>
 <% if (ca.motivo_rechazo) { %><tr><th>Motivo de rechazo</th><td><%= ca.motivo_rechazo %></td></tr><% } %></table>

@@ -1,9 +1,10 @@
 # ESTADO.md — actualizar en cada entrega
 
-Última revisión: 15-12-2026, contra el código 0.9.7.8 (migraciones 001–030).
+Última revisión: 16-12-2026, contra el código 0.9.7.9 (migraciones 001–031).
 
 ## Versión
-- **Preparada para pruebas:** 0.9.7.8. Columna operativa de Ingreso e historial tabular.
+- **Preparada para pruebas:** 0.9.7.9. Rúbrica integral, entrevista ponderada e historial de resúmenes de selección.
+- **Anterior:** 0.9.7.8. Columna operativa de Ingreso e historial tabular.
 - **Anterior:** 0.9.7.7. Postulados y confirmación de movimientos. Ver UPDATE_0.9.7.7.md.
 - **Anterior:** 0.9.7.5. Correo editable y WhatsApp opcional por etapa. Ver UPDATE_0.9.7.5.md.
 - **Anterior:** 0.9.7.4. Reglas por etapa, revisión de GH y recordatorios. Ver UPDATE_0.9.7.4.md.
