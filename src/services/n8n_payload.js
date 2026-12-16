@@ -20,4 +20,25 @@ function prepararPayload(evento, payload, minimo=false) {
   return salida;
 }
 
-module.exports = { prepararPayload };
+// Un correo que pertenece a dos grupos conserva el primer destino, igual que el envío original.
+function clasificarCorreo(grupos) {
+  const vistos = new Set();
+  const destinatarios_por_tipo = [];
+  for (const { destinatario_tipo, para, nombre } of grupos) {
+    const direcciones = para.filter(email => {
+      const normalizado = email.toLowerCase();
+      if (vistos.has(normalizado)) return false;
+      vistos.add(normalizado);
+      return true;
+    });
+    if (direcciones.length) {
+      destinatarios_por_tipo.push({ destinatario_tipo, para: direcciones, ...(nombre ? {nombre} : {}) });
+    }
+  }
+  return {
+    destinatario_tipo: destinatarios_por_tipo.length > 1 ? 'mixto' : destinatarios_por_tipo[0]?.destinatario_tipo || 'interno',
+    destinatarios_por_tipo
+  };
+}
+
+module.exports = { prepararPayload, clasificarCorreo };

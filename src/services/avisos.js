@@ -1,4 +1,9 @@
 const {E}=require('../util');
+const { clasificarCorreo } = require('./n8n_payload');
+const destinosHistoricos = {
+  invitacion:'candidato', aprobacion:'aprobador', devuelta:'solicitante', rechazada:'solicitante',
+  entrevista:'solicitante', evaluacion:'gh', comprado:'tecnologia'
+};
 const eventos={
  aprobacion:'Aprobación pendiente', aprobado:'Requisición aprobada', devuelta:'Requisición devuelta', rechazada:'Requisición rechazada',
  entrevista:'Entrevista técnica pendiente', evaluacion:'Evaluación técnica registrada', invitacion:'Invitación a entrevista',
@@ -23,10 +28,17 @@ async function interno(c,req,tipo,ruta,areas=[],directos=[]){
   if(!r)return;
   const reglas=await config(c);
   if(!reglas.activos.includes(tipo))return;
-  const lista=areas.flatMap(a=>a==='solicitante'?(r.activo?[r.email]:[]):reglas[a]);
-  const para=[...new Set([...lista,...directos].filter(valido).map(x=>x.toLowerCase()))];
-  const nombre=areas.includes('solicitante')&&para.length===1&&para[0]===r.email?.toLowerCase()?r.solicitante:null;
-  await emitir(c,tipo,{empresa:r.empresa_id,codigo:r.codigo,cargo:r.cargo,nombre,para,asunto:eventos[tipo]+' · '+r.codigo,
+  const correos=lista=>lista.filter(valido).map(email=>email.toLowerCase());
+  const grupos=areas.map(area=>({
+    destinatario_tipo:area,
+    para:correos(area==='solicitante'?(r.activo?[r.email]:[]):reglas[area]),
+    nombre:area==='solicitante'?r.solicitante:null
+  }));
+  if(directos.length)grupos.push({destinatario_tipo:'aprobador',para:correos(directos)});
+  const clasificacion=clasificarCorreo(grupos);
+  const para=clasificacion.destinatarios_por_tipo.flatMap(g=>g.para);
+  const nombre=clasificacion.destinatario_tipo==='solicitante'?r.solicitante:null;
+  await emitir(c,tipo,{empresa:r.empresa_id,codigo:r.codigo,cargo:r.cargo,nombre,para,...clasificacion,asunto:eventos[tipo]+' · '+r.codigo,
     texto:'Accede al Portal GH con tus credenciales para consultar el detalle.',url:url(ruta)});
 }
 async function recursos(c,cupo,tipo){
@@ -111,6 +123,8 @@ async function preparar(c,e){
     }
   }
   const {para,asunto,texto,url}=p;
-  return {para,asunto,texto,url,...(codigo?{codigo_requisicion:codigo}:{}),...(cargo?{cargo}:{}),...(nombre?{nombre}:{})};
+  const grupos=p.destinatarios_por_tipo || [{destinatario_tipo:destinosHistoricos[e.tipo.slice(6)]||'interno',para,nombre}];
+  return {para,asunto,texto,url,...clasificarCorreo(grupos),...(codigo?{codigo_requisicion:codigo}:{}),
+    ...(cargo?{cargo}:{}),...(nombre?{nombre}:{})};
 }
 module.exports={eventos,config,valido,interno,recursos,porCandidato,cambio,vista,firma,invitar,preparar};

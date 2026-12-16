@@ -40,7 +40,7 @@ async function consultar(id,token,uso='solicitante') {
   const destinatario=uso==='solicitante' ? { nombre:x.solicitante,email:x.solicitante_email }
     : x.consentimiento_en && x.elegible_estado!=='no_contactar' ? { nombre:x.nombre,email:x.email } : null;
   const habilitado=uso==='solicitante'?x.solicitante_activo:!x.nombre_provisional;
-  const contacto=habilitado&&require('./avisos').valido(destinatario?.email) ? {nombre:destinatario.nombre,para:[destinatario.email]} : {};
+  const contacto=habilitado&&require('./avisos').valido(destinatario?.email) ? {destinatario_tipo:uso,nombre:destinatario.nombre,para:[destinatario.email]} : {};
   return { tipo:x.tipo,codigo:x.codigo_requisicion,candidatura:x.candidatura,url:RS.urlReq(x.req_id),destinatario,
     id_evento:String(id),codigo_requisicion:x.codigo_requisicion,cargo:x.cargo,...contacto };
 }

@@ -1,6 +1,7 @@
 const {q,tx}=require('../db');
 const {E}=require('../util');
 const {valido}=require('./avisos');
+const {clasificarCorreo}=require('./n8n_payload');
 const tableros={requisicion:'Requisiciones',seleccion:'Selección',preparacion:'Preparación de ingresos'};
 const destinos={gh:'Gestión Humana',tecnologia:'Tecnología',compras:'Compras',solicitante:'Solicitante',candidato:'Candidato',correo:'Correo interno específico'};
 async function opciones(){
@@ -97,7 +98,9 @@ async function preparar(c,id,incluirEnviado=false){
   const firma=require('crypto').createHash('sha256').update(JSON.stringify(datos)).digest('hex');
   // Conserva la firma previa para los avisos ya en cola.
   const nombre = x.destino==='candidato' ? x.nombre_candidato : x.destino==='solicitante' ? x.solicitante : null;
-  const camposCorreo = { cargo:x.cargo,codigo_requisicion:x.requisicion,...(nombre ? {nombre} : {}) };
+  const tipo=x.destino==='correo'?'correo_especifico':x.destino;
+  const camposCorreo = { cargo:x.cargo,codigo_requisicion:x.requisicion,...(nombre ? {nombre} : {}),
+    ...clasificarCorreo([{destinatario_tipo:tipo,para:datos.para,nombre}]) };
   return {datos,firma,camposCorreo,correoEditado:x.correo_editado,manual:x.manual,estado:x.estado,codigo:x.requisicion,etapa:x.etapa,destino:x.destino};
 }
 async function procesar(c,id,u,b){

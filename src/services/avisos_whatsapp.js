@@ -70,7 +70,8 @@ async function preparar(c,id) {
   if (!t?.autorizado || t.estado_whatsapp !== 'encolado') return null;
   const aprobado = (await c.query('select telefono from aviso_whatsapp where tarea=$1',[id])).rows[0]?.telefono;
   if (!aprobado || numero(t.telefono) !== aprobado) return null;
-  return { canal:'whatsapp', telefono:aprobado, texto:t.texto, nombre:t.nombre, cargo:t.cargo, codigo_requisicion:t.codigo };
+  return { canal:'whatsapp', destinatario_tipo:'candidato', telefono:aprobado, texto:t.texto,
+    nombre:t.nombre, cargo:t.cargo, codigo_requisicion:t.codigo };
 }
 
 function borradores() {
