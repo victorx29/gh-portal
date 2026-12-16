@@ -168,7 +168,7 @@ async function avanzar(u, id,desde,b={}) {
     const cd = (await c.query('select * from candidato where id=$1', [ca.candidato_id])).rows[0];
     if(nxt.clave==='entrevista_tecnica'){
       const avisos=require('./avisos');
-      await avisos.interno(c,r.id,'entrevista','/candidaturas/'+id+'/evaluaciones/entrevista_tecnica',['solicitante']);
+      await avisos.interno(c,r.id,'entrevista','/candidaturas/'+id+'/evaluaciones/entrevista_tecnica',['solicitante'],[],{candidatura:id});
     }
     await EVT.emitir(c, 'candidatura.' + nxt.clave, ca, r, async () => ({ candidatura_id: id, candidatura_codigo: ca.codigo, requisicion_id: r.id, codigo: r.codigo, etapa: nxt.nombre, etapa_anterior: ca.etapa, candidato: cd.nombre, email: cd.email, candidato_datos: sinCampos(cd), url: RS.urlReq(r.id), requisicion: await RS.detalleEvento(c, r.id) }));
     // 0.9.4: el nombre que vino del archivo no llega a la ficha del empleado

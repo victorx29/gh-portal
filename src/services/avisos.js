@@ -21,7 +21,7 @@ async function config(c){
 async function emitir(c,tipo,datos){
   await c.query('insert into evento_outbox(tipo,payload) values($1,$2)',['aviso.'+tipo,datos]);
 }
-async function interno(c,req,tipo,ruta,areas=[],directos=[]){
+async function interno(c,req,tipo,ruta,areas=[],directos=[],referencias={}){
   const r=(await c.query(`select r.codigo,r.empresa_id,u.nombre solicitante,u.email,u.activo,f.nombre cargo
     from requisicion r join usuario u on u.id=r.solicitante_id
     join perfil_version v on v.id=r.perfil_version_id join perfil f on f.id=v.perfil_id where r.id=$1`,[req])).rows[0];
@@ -38,7 +38,8 @@ async function interno(c,req,tipo,ruta,areas=[],directos=[]){
   const clasificacion=clasificarCorreo(grupos);
   const para=clasificacion.destinatarios_por_tipo.flatMap(g=>g.para);
   const nombre=clasificacion.destinatario_tipo==='solicitante'?r.solicitante:null;
-  await emitir(c,tipo,{empresa:r.empresa_id,codigo:r.codigo,cargo:r.cargo,nombre,para,...clasificacion,asunto:eventos[tipo]+' · '+r.codigo,
+  await emitir(c,tipo,{empresa:r.empresa_id,codigo:r.codigo,cargo:r.cargo,nombre,para,...clasificacion,...referencias,
+    ...(areas.includes('solicitante')?{nombre_solicitante:r.solicitante}:{}),asunto:eventos[tipo]+' · '+r.codigo,
     texto:'Accede al Portal GH con tus credenciales para consultar el detalle.',url:url(ruta)});
 }
 async function recursos(c,cupo,tipo){
@@ -68,12 +69,12 @@ async function cambio(c,r,est,base){
 }
 async function vista(c,id){
   const a=(await c.query(`select a.id,a.requisicion_id,k.nombre,k.email,k.consentimiento_en,k.nombre_provisional,r.codigo,
-    e.id empresa_id,coalesce(e.razon_social,e.nombre) empresa,f.nombre cargo,
+    e.id empresa_id,coalesce(e.razon_social,e.nombre) empresa,f.nombre cargo,u.nombre nombre_solicitante,
     exists(select 1 from elegible el where el.candidato_id=k.id and el.estado='no_contactar') bloqueado,
     exists(select 1 from evento_outbox where tipo='aviso.invitacion' and payload->>'candidatura'=a.id::text and cancelado_en is null) invitado
     from candidatura a join candidato k on k.id=a.candidato_id join requisicion r on r.id=a.requisicion_id
     join empresa e on e.id=r.empresa_id join perfil_version v on v.id=r.perfil_version_id join perfil f on f.id=v.perfil_id
-    where a.id=$1 and r.estado='seleccion' and a.etapa not in ('ingreso','rechazado')`,[id])).rows[0];
+    join usuario u on u.id=r.solicitante_id where a.id=$1 and r.estado='seleccion' and a.etapa not in ('ingreso','rechazado')`,[id])).rows[0];
   if(!a)return {error:'La candidatura ya no está disponible para entrevistas.'};
   const reglas=await config(c);
   if(!reglas.activos.includes('invitacion'))return {requisicion_id:a.requisicion_id,error:'Activa las invitaciones en Configuración › Notificaciones.'};
@@ -108,23 +109,46 @@ async function preparar(c,e){
   const reglas=await config(c);
   if(!reglas.activos.includes(e.tipo.slice(6)))return null;
   if(!p.para.length)throw Error('Falta destinatario en la configuración corporativa');
-  let codigo=p.codigo, cargo=p.cargo, nombre=p.nombre;
+  const {para,asunto,texto,url}=p;
+  let codigo=p.codigo, cargo=p.cargo, nombre=p.nombre, nombreSolicitante=p.nombre_solicitante, nombreCandidato;
+  let emailSolicitante;
+  const tipo=destinosHistoricos[e.tipo.slice(6)]||'interno';
   if(e.tipo==='aviso.invitacion'){
     const a=await vista(c,p.candidatura);
-    if(a.error||a.email!==p.para[0]||a.empresa_id!==p.empresa)return null;
-    ({codigo,cargo,nombre}=a);
+    if(a.error||a.email!==para[0]||a.empresa_id!==p.empresa)return null;
+    ({codigo,cargo,nombre,nombre_solicitante:nombreSolicitante}=a);
+    nombreCandidato=a.nombre;
   }else{
-    if(!/^https?:\/\//.test(p.url))throw Error('Configura PORTAL_URL');
-    if(!cargo&&codigo){
-      const r=(await c.query(`select f.nombre cargo from requisicion r
-        join perfil_version v on v.id=r.perfil_version_id join perfil f on f.id=v.perfil_id
-        where r.codigo=$1 and r.empresa_id=$2`,[codigo,p.empresa])).rows[0];
-      cargo=r?.cargo;
+    if(!/^https?:\/\//.test(url))throw Error('Configura PORTAL_URL');
+    const entrevista=e.tipo==='aviso.entrevista';
+    const paraSolicitante=tipo==='solicitante'||p.destinatarios_por_tipo?.some(g=>g.destinatario_tipo==='solicitante');
+    if(codigo&&(!cargo||entrevista||paraSolicitante&&!nombreSolicitante)){
+      // Los avisos de entrevista antiguos guardaban el vínculo a la candidatura en su ruta.
+      const candidatura=entrevista?String(p.candidatura||url.match(/\/candidaturas\/(\d+)\/evaluaciones\/entrevista_tecnica(?:[?#].*)?$/)?.[1]||''):null;
+      const r=(await c.query(`select f.nombre cargo,u.nombre solicitante,u.email solicitante_email,
+        case when not k.nombre_provisional then k.nombre end candidato
+        from requisicion r join perfil_version v on v.id=r.perfil_version_id join perfil f on f.id=v.perfil_id
+        join usuario u on u.id=r.solicitante_id
+        left join candidatura a on a.requisicion_id=r.id and a.id::text=$3
+        left join candidato k on k.id=a.candidato_id
+        where r.codigo=$1 and r.empresa_id=$2`,[codigo,p.empresa,candidatura])).rows[0];
+      cargo ||= r?.cargo;
+      if(paraSolicitante){
+        nombreSolicitante ||= r?.solicitante;
+        emailSolicitante=r?.solicitante_email?.toLowerCase();
+      }
+      if(entrevista)nombreCandidato=r?.candidato;
     }
   }
-  const {para,asunto,texto,url}=p;
-  const grupos=p.destinatarios_por_tipo || [{destinatario_tipo:destinosHistoricos[e.tipo.slice(6)]||'interno',para,nombre}];
-  return {para,asunto,texto,url,...clasificarCorreo(grupos),...(codigo?{codigo_requisicion:codigo}:{}),
-    ...(cargo?{cargo}:{}),...(nombre?{nombre}:{})};
+  const grupos=(p.destinatarios_por_tipo || [{destinatario_tipo:tipo,para,nombre}]).map(g=>{
+    if(g.destinatario_tipo==='solicitante'&&!g.nombre&&nombreSolicitante
+      &&g.para.length===1&&g.para[0].toLowerCase()===emailSolicitante)return {...g,nombre:nombreSolicitante};
+    return g;
+  });
+  const clasificacion=clasificarCorreo(grupos);
+  if(clasificacion.destinatario_tipo==='solicitante')nombre ||= clasificacion.destinatarios_por_tipo[0]?.nombre;
+  return {para,asunto,texto,url,...clasificacion,...(codigo?{codigo_requisicion:codigo}:{}),...(cargo?{cargo}:{}),
+    ...(nombre?{nombre}:{}),...(nombreSolicitante?{nombre_solicitante:nombreSolicitante}:{}),
+    ...(nombreCandidato?{nombre_candidato:nombreCandidato}:{})};
 }
 module.exports={eventos,config,valido,interno,recursos,porCandidato,cambio,vista,firma,invitar,preparar};

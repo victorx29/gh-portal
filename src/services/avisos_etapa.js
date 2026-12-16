@@ -82,6 +82,7 @@ async function preparar(c,id,incluirEnviado=false){
       from candidatura a join candidato k on k.id=a.candidato_id where a.id=$1 and a.requisicion_id=$2`,[x.entidad,x.req])).rows[0];
     if(!k||k.cerrado||x.situacion!=='seleccion')return null;
     x.nombre_candidato=k.nombre;
+    x.nombre_candidato_confirmado=k.nombre_provisional?null:k.nombre;
     if(x.destino==='candidato'){
       if(!k.consentimiento_en||k.bloqueado||k.nombre_provisional||!['correo','ambos'].includes(x.canal))return null;
       x.candidato=[k.email];
@@ -99,7 +100,10 @@ async function preparar(c,id,incluirEnviado=false){
   // Conserva la firma previa para los avisos ya en cola.
   const nombre = x.destino==='candidato' ? x.nombre_candidato : x.destino==='solicitante' ? x.solicitante : null;
   const tipo=x.destino==='correo'?'correo_especifico':x.destino;
+  const personalizado=['candidato','solicitante'].includes(x.destino);
   const camposCorreo = { cargo:x.cargo,codigo_requisicion:x.requisicion,...(nombre ? {nombre} : {}),
+    ...(personalizado&&x.solicitante ? {nombre_solicitante:x.solicitante} : {}),
+    ...(personalizado&&x.nombre_candidato_confirmado ? {nombre_candidato:x.nombre_candidato_confirmado} : {}),
     ...clasificarCorreo([{destinatario_tipo:tipo,para:datos.para,nombre}]) };
   return {datos,firma,camposCorreo,correoEditado:x.correo_editado,manual:x.manual,estado:x.estado,codigo:x.requisicion,etapa:x.etapa,destino:x.destino};
 }
