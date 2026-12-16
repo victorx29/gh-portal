@@ -5,7 +5,10 @@ const ultimo=resumenes.find(s=>s.estado==='listo'); %>
 <section class="caja"><div class="caja-h"><h3>Avance por etapa</h3></div><div class="caja-b row">
 <% for(const e of etapas){ %><span class="chip"><%= e.nombre %> · <strong><%= e.cantidad %></strong></span><% } %>
 </div></section>
-<section class="caja"><div class="caja-h"><h3>Comparativo integral</h3><span class="chip">Rúbrica v<%= rubrica.version %> · mínimo <%= rubrica.minimo %>/100</span></div><div class="caja-b">
+<section class="caja"><div class="caja-h"><h3>Comparativo integral</h3><div class="row">
+<span class="chip">Rúbrica v<%= rubrica.version %> · mínimo <%= rubrica.minimo %>/100</span>
+<a class="btn g" href="/config/elegibles/formatos#rubrica-integral" target="_blank" rel="noopener" aria-label="Ver rúbrica (abre en una pestaña nueva)">Ver rúbrica</a>
+</div></div><div class="caja-b">
 <% for(const aviso of avisos){ %><p class="flash wa"><%= aviso %></p><% } %>
 <% if(filas.length){ %><div class="tw"><table><thead><tr><th>Candidato</th><th>Etapa</th><th>CV (<%= rubrica.cv %> %)</th><th>Entrevista (<%= rubrica.entrevista %> %)</th><th>Psicotécnico (<%= rubrica.psicotecnico %> %)</th><th>Nota</th></tr></thead><tbody>
 <% for(const x of filas){ const i=x.integral; %><tr>

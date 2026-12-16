@@ -12,6 +12,7 @@ module.exports = [
   { sec: 'Procesos', items: [
     ['avisos','/config/notificaciones','Notificaciones','config','Eventos, destinatarios corporativos e invitaciones','gh'],
     ['pipelines', '/config/pipelines', 'Pipelines', 'flujo', 'Columnas y validaciones de cada tablero, por empresa', 'gh'],
+    ['evaluacion_seleccion', '/config/elegibles/formatos', 'Evaluación de selección', 'plantilla', 'Pesos, mínimo de referencia y formatos de entrevista', 'gh'],
     ['cargos', '/perfiles', 'Gestión de cargos', 'cargo', 'Perfiles y cargos que usan las requisiciones', 'gh'],
     ['ia', '/config/ia', 'Análisis de CV con IA', 'flujo', 'Pesos de la rúbrica con la que la IA compara el CV con el perfil', 'gh'],
     ['elegibles', '/config/elegibles', 'Elegibles', 'usuarios', 'Criterios de CV y motivos de cierre de candidaturas', 'gh']] },

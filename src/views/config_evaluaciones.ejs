@@ -1,6 +1,6 @@
 <%- include('partials/head') %>
-<div class="top"><div><p class="crumb"><a href="/config/elegibles">Elegibles</a></p><h1>Formatos de evaluación</h1></div></div>
-<section class="caja"><div class="caja-h"><h2>Rúbrica integral de selección</h2><span class="chip">Versión <%= rubrica.version %></span></div>
+<div class="top"><div><%- include('partials/crumb',{aqui:'Evaluación de selección'}) %><h1>Formatos de evaluación</h1></div></div>
+<section class="caja" id="rubrica-integral"><div class="caja-h"><h2>Rúbrica integral de selección</h2><span class="chip">Versión <%= rubrica.version %></span></div>
 <div class="caja-b">
 <form method="post" action="/config/elegibles/formatos/rubrica-integral">
 <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= rubrica.version %>">
