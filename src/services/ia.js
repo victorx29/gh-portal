@@ -142,11 +142,17 @@ async function solicitar(u, candId) {
     const pv = (await c.query('select v.contenido, p.nombre, p.codigo from perfil_version v join perfil p on p.id=v.perfil_id where v.id=$1', [ca.perfil_version_id])).rows[0];
     const rub = (await c.query('select * from ia_rubrica order by orden, clave')).rows, perfil = dimsDe(rub, pv.contenido);
     const solicitud = { profesion:ca.profesion,grado:ca.grado,experiencia:ca.experiencia,requisitos:ca.requisitos,peso:await pesoRequisicion(c) };
-    const {dims,pesoReq,referencias,requisitosEntrevista}=require('./ia_ponderacion').ponderar(perfil,solicitud);
+    const {dims,pesoReq,referencias}=require('./ia_ponderacion').ponderar(perfil,solicitud);
     solicitud.peso_aplicado=pesoReq;
     solicitud.contrastes=referencias;
     solicitud.guia_solo_requisicion=true;
-    solicitud.requisitos_entrevista=requisitosEntrevista.map(d=>({clave:d.clave,requisito:d.requisito,indispensable:d.indispensable}));
+    const textosEntrevista = [
+      ...(solicitud.requisitos || []).filter(r => ['indispensable', 'deseable'].includes(r.tipo)),
+      { tipo: 'experiencia', texto: solicitud.experiencia },
+    ];
+    solicitud.requisitos_entrevista = textosEntrevista.filter(r => r.texto?.trim()).map((r, i) => ({
+      clave: 'entrevista.' + (i + 1), requisito: r.texto.trim(), indispensable: r.tipo === 'indispensable',
+    }));
     // Sin ningún requisito del perfil, la IA solo tendría los criterios generales de GH: no se analiza (el perfil debe describirse)
     if (!dims.length) throw E(400, `El perfil ${pv.codigo} · ${pv.nombre} está «Sin descripción»: la IA no tiene contra qué comparar el CV. Complétalo o importa su Word`);
     const token = crypto.randomBytes(24).toString('hex');
