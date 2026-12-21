@@ -8,7 +8,7 @@ r.get('/requisiciones/:id(\\d{1,9})/evaluaciones-tecnicas',w(async(req,res)=>{
 }));
 r.get(C+'/evaluaciones',w(async(req,res)=>modal(req,res,'evaluacion_historial',{title:'Historial de selección',nav:'elegibles',...await EV.historial(req.user,+req.params.id)})));
 r.get(C+'/evaluaciones'+T,w(async(req,res)=>modal(req,res,'evaluacion_form',{title:EV.ETAPAS[req.params.etapa].nombre,nav:'pipeline',
-  ...await EV.detalle(req.user,+req.params.id,req.params.etapa,req.query.v,req.query.rubrica==='vigente')})));
+  ...await EV.detalle(req.user,+req.params.id,req.params.etapa,req.query.v,req.query.rubrica==='vigente',req.query.nueva==='1',req.query.corregir==='1')})));
 r.get(C+'/evaluaciones'+T+'/formato.pdf',w(async(req,res)=>{
   const d=await EV.detalle(req.user,+req.params.id,req.params.etapa,req.query.v);
   const b=await EV.pdf({...d,preguntas:[]});
@@ -16,13 +16,13 @@ r.get(C+'/evaluaciones'+T+'/formato.pdf',w(async(req,res)=>{
 }));
 const {q}=require('../db'),{E}=require('../util'),P=require('../services/perm'),PC=require('../services/seleccion_puntaje');
 const destinoPdf=req=>destino(req)+'/formato.pdf';
-r.get(C+'/evaluaciones'+T+'/descargar',w(async(req,res)=>modal(req,res,'evaluacion_descargar',{title:'Descargar ficha de entrevista',nav:'pipeline',base:destinoPdf(req),...await EV.detalle(req.user,+req.params.id,req.params.etapa,req.query.v)})));
+r.get(C+'/evaluaciones'+T+'/descargar',w(async(req,res)=>modal(req,res,'evaluacion_descargar',{title:'Descargar ficha de entrevista',nav:'pipeline',base:destinoPdf(req),...await EV.detalle(req.user,+req.params.id,req.params.etapa,req.query.v,false,req.query.nueva==='1')})));
 r.post(C+'/evaluaciones'+T+'/formato.pdf',w(async(req,res)=>{
-  const d=await EV.detalle(req.user,+req.params.id,req.params.etapa,req.body.v);
+  const d=await EV.detalle(req.user,+req.params.id,req.params.etapa,req.body.v,false,req.body.nueva==='1');
   if(!['si','no'].includes(req.body.incluir)) throw E(400,'Elige si quieres agregar las preguntas');
   const incluir=req.body.incluir==='si';
   if(incluir && (!d.preguntas.length || String(d.analisisId)!==String(req.body.analisis))) throw E(409,'El análisis cambió. Vuelve a abrir la descarga.');
-  const b=await EV.pdf({...d,preguntas:incluir?d.preguntas:[]});
+  const b=await EV.pdf({...d,preguntas:incluir?d.preguntas:[],guia:incluir?d.guia:[]});
   if(incluir) await q('insert into seleccion_descarga(candidatura_id,etapa,usuario_id,preguntas) values($1,$2,$3,$4)',[d.a.id,d.etapa,req.user.id,JSON.stringify(d.preguntas)]);
   res.attachment(d.a.postulacion+'-'+d.etapa+'.pdf').type('application/pdf').send(b);
 }));
@@ -54,7 +54,14 @@ r.get(C+'/evaluaciones'+T+'/archivos/:archivo(\\d+)',w(async(req,res)=>{
   if(!f) throw E(404,'Archivo no disponible');
   res.attachment(f.nombre).type('pdf').send(Buffer.from(f.contenido));
 }));
-r.post(C+'/evaluaciones'+T,hacer(req=>EV.guardar(req.user,+req.params.id,req.params.etapa,req.body),'Evaluación guardada',destino));
+r.post(C+'/evaluaciones'+T,hacer(async req=>{
+  const id=await EV.guardar(req.user,+req.params.id,req.params.etapa,req.body);
+  return destino(req)+'?v='+id;
+},'Evaluación guardada',req=>{
+  if(req.body.nueva==='on')return destino(req)+'?nueva=1';
+  const version=String(req.body.anterior||'');
+  return destino(req)+(/^\d+$/.test(version)?'?v='+version+(req.body.corregir==='on'?'&corregir=1':''):'');
+}));
 r.get(CONFIG,w(async(req,res)=>res.render('config_evaluaciones',{title:'Formatos de evaluación',nav:'config',sub:'elegibles',
   plantillas:await EV.plantillas(req.user),tipos:EV.ETAPAS,rubrica:await PC.rubrica()})));
 r.post(CONFIG+'/rubrica-integral',hacer(req=>PC.guardarRubrica(req.user,req.body),'Rúbrica integral guardada',CONFIG));

@@ -13,8 +13,8 @@ const ultimo=resumenes.find(s=>s.estado==='listo'); %>
 <% if(filas.length){ %><div class="tw"><table><thead><tr><th>Candidato</th><th>Etapa</th><th>CV (<%= rubrica.cv %> %)</th><th>Entrevista (<%= rubrica.entrevista %> %)</th><th>Psicotécnico (<%= rubrica.psicotecnico %> %)</th><th>Nota</th></tr></thead><tbody>
 <% for(const x of filas){ const i=x.integral; %><tr>
 <td><a href="/candidaturas/<%= x.id %>" data-modal2><%= x.codigo %></a><br><%= x.nombre %></td><td><%= x.etapa_nombre %></td>
-<% for(const c of i.componentes){ const estado=c.id==='psicotecnico'?x.evaluaciones.psicotecnico?.resultado:c.id==='entrevista'?x.evaluaciones.entrevista_tecnica?.resultado:x.ia_estado; %>
-<td><% if(c.nota!=null){ %><%= c.nota %>/100<br><small><%= c.aporte %> de <%= c.peso %> puntos</small><% }else{ %><%= {error:'Falló',apto:'Apto registrado',no_apto:'No apto registrado',listo:'Registrado'}[estado]||'Pendiente' %><% } %></td><% } %>
+<% for(const c of i.componentes){ const estado=c.id==='psicotecnico'?x.evaluaciones.psicotecnico?.resultado:c.id==='entrevista'?'pendiente':x.ia_estado; %>
+<td><% if(c.nota!=null){ %><%= c.nota %>/100<br><small><%= c.aporte %> de <%= c.peso %> puntos</small><% if(c.id==='entrevista'&&i.tecnica){ %><br><span class="chip <%= i.tecnica.color %>"><%= i.tecnica.texto %></span><% if(i.tecnica.pendientes){ %><br><small>Provisional · <%= i.tecnica.pendientes %> pendientes</small><% } %><% } %><% }else{ %><%= {error:'Falló',apto:'Apto registrado',no_apto:'No apto registrado',listo:'Registrado'}[estado]||'Pendiente' %><% } %></td><% } %>
 <td><strong><%= i.cobertura?i.puntos+' puntos':'Por evaluar' %></strong><br><small><%= i.cobertura %> % evaluado</small>
 <% if(i.bajoMinimo){ %><br><span class="chip w">Bajo el mínimo sugerido</span><% } %></td></tr><% } %>
 </tbody></table></div><% }else{ %><p class="empty">Todavía no hay candidaturas.</p><% } %>

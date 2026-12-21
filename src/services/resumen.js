@@ -105,7 +105,7 @@ async function solicitar(u,id){
       criterios:IA.dimsDe((await c.query('select * from ia_rubrica order by orden,clave')).rows,r.contenido||{}).map(d=>({nombre:d.nombre,peso:d.peso,descripcion:d.descripcion||d.requisito||''}))};
     const incluidos=activas.map(x=>({codigo:x.codigo,candidatura_id:x.id,etapa:x.etapa_nombre,
       analisis_id:x.ia_estado==='listo'?x.analisis_id:null,puntaje:x.integral.componentes[0].nota,
-      entrevista:x.evaluaciones.entrevista_tecnica||null,psicotecnico:x.evaluaciones.psicotecnico||null,integral:x.integral,
+      entrevista:x.integral.tecnica?{...x.evaluaciones.entrevista_tecnica,resultado:x.integral.tecnica.texto}:null,psicotecnico:x.evaluaciones.psicotecnico||null,integral:x.integral,
       elegible_terna:x.ia_estado==='listo'||x.evaluaciones.entrevista_tecnica?.nota!=null}));
     const prompt=await PR.activo('resumen',c),token=crypto.randomBytes(24).toString('hex');
     const {rows:[s]}=await c.query(`insert into ia_resumen(requisicion_id,prompt_id,incluidos,contexto,token,solicitado_por)

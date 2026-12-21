@@ -1,18 +1,27 @@
 <div class="mh"><div><h2><%= title %></h2><p class="sub"><%= a.postulacion %> · <%= a.cargo %></p></div><button type="button" class="btn" data-close>Cerrar</button></div>
-<% const base='/candidaturas/'+a.id+'/evaluaciones/'+etapa, editable=a.editable&&(!v||v.id===h[0]?.id), x=cambioRubrica?{...v.respuestas,items:[]}:v?.respuestas||{}; %>
-<section class="caja"><div class="caja-h"><h3><%= a.nombre %></h3><a href="<%= base %>/<%= etapa==='entrevista_tecnica'?'descargar':'formato.pdf' %><%= v?'?v='+v.id:'' %>" class="btn" <%= etapa==='entrevista_tecnica'?'data-modal2':'data-sin-carga' %>>Descargar formato PDF</a></div>
-<div class="caja-b"><p class="sub"><%= tipo.codigo %> · Plantilla v<%= plantilla.version %> · <%= a.requisicion %></p>
+<% const base='/candidaturas/'+a.id+'/evaluaciones/'+etapa, tecnica=etapa==='entrevista_tecnica', ponderada=tecnica&&plantilla.ponderacion, x=cambioRubrica?{...v.respuestas,items:[]}:v?.respuestas||{}; %>
+<section class="caja"><div class="caja-h"><h3><%= a.nombre %></h3><a href="<%= base %>/<%= etapa==='entrevista_tecnica'?'descargar':'formato.pdf' %><%= v?'?v='+v.id:nueva?'?nueva=1':'' %>" class="btn" <%= etapa==='entrevista_tecnica'?'data-modal2':'data-sin-carga' %>>Descargar formato PDF</a></div>
+<div class="caja-b">
+<% if(tecnica && a.editable && !nueva){ %><p><a href="<%= base %>?nueva=1" class="btn s" data-modal>Nueva entrevista</a> <% if(puedeCorregir&&!correccion){ %><a href="<%= base %>?v=<%= v.id %>&amp;corregir=1" class="btn" data-modal>Corregir entrevista</a><% } %></p><% } %>
+<% if(tecnica && integral?.tecnica){ const t=integral.tecnica, componente=integral.componentes.find(c=>c.id==='entrevista'); %>
+<p><strong>Resultado técnico consolidado</strong> <span class="chip <%= t.color %>"><%= t.texto %></span>
+<% if(t.nota!=null){ %> · <%= t.nota %>/100 · Aporte <%= componente.aporte %>/<%= componente.peso %><% } %>
+· <%= t.cantidad %> finalizadas<% if(t.pendientes){ %> · <%= t.pendientes %> pendientes · Provisional<% } %></p>
+<% } %><p class="sub"><%= tipo.codigo %> · Plantilla v<%= plantilla.version %> · <%= a.requisicion %></p>
 <p><%= a.cargo %><%= a.area?' · '+a.area:'' %> · <%= a.profesion || a.formacion?.titulo || 'Profesión por completar' %></p>
 <% if(a.formacion?.grado || a.formacion?.anios || a.experiencia){ %><p><%= [a.formacion?.grado,a.formacion?.anios && a.formacion.anios+' años de experiencia',a.experiencia].filter(Boolean).join(' · ') %></p><% } %>
 <% if(v){ %><p class="sub">Registró <%= v.autor %> · <%= new Date(v.creado_en).toLocaleString('es-VE',{timeZone:'America/Caracas'}) %></p><% } %>
-<% if(preguntas.length){ %><details open><summary>Preguntas sugeridas por IA</summary><p class="sub">Revisa cuáles corresponden al cargo antes de incluirlas.</p><ul><% preguntas.forEach(q=>{ %><li><%= q %></li><% }) %></ul></details><% } %>
+<% if(preguntas.length){ %><details open><summary>Preguntas sugeridas por IA</summary><ol>
+<% if(guia.length){ guia.forEach(p=>{ %><li><strong><%= p.requisito %></strong><br><span class="sub"><%= p.hallazgo %></span><br><%= p.texto %></li><% }); }
+else { preguntas.forEach(q=>{ %><li><%= q %></li><% }); } %>
+</ol></details><% } %>
 <% if(sugeridas.length){ %><details><summary>Preguntas incorporadas al expediente</summary><% sugeridas.forEach(d=>{ %><p><%= d.autor %> · <%= new Date(d.creado_en).toLocaleDateString('es-VE') %></p><ul><% d.preguntas.forEach(p=>{ %><li><%= p %></li><% }) %></ul><% }) %></details><% } %>
 <% if(psicotecnica){ %><a class="btn" href="<%= base %>/archivos/<%= psicotecnica.id %>" data-sin-carga>Descargar plantilla psicotécnica GH</a><% } %>
 <% adjuntos.forEach(f=>{ %><p><a href="<%= base %>/archivos/<%= f.id %>" data-sin-carga><%= f.nombre %></a></p><% }) %>
 <% if(editable){ %><form method="post" action="<%= base %>/escaneado?_csrf=<%= csrf %>" class="carga-en-linea" enctype="multipart/form-data"><label>Evaluación escaneada en PDF<input name="archivo" type="file" accept="application/pdf" required></label><button class="btn">Adjuntar evaluación</button></form><% } %>
-<% if(puedeCambiarRubrica&&!cambioRubrica){ %><p><a class="btn" href="<%= base %>?rubrica=vigente" data-modal>Evaluar con la rúbrica vigente</a></p><% } %>
+<% if(puedeCambiarRubrica&&!cambioRubrica&&!correccion){ %><p><a class="btn" href="<%= base %>?rubrica=vigente&amp;v=<%= v.id %>" data-modal>Evaluar con la rúbrica vigente</a></p><% } %>
 <% if(cambioRubrica){ %><p class="flash wa">La rúbrica cambió. Califica sus criterios para guardar una nueva versión sin sustituir la anterior.</p><% } %>
-<form method="post" action="<%= base %>" data-sin-volver><% if(cambioRubrica){ %><input type="hidden" name="usar_rubrica" value="on"><% } %><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="anterior" value="<%= v?.id || '' %>"><input type="hidden" name="version" value="<%= plantilla.version %>">
+<form method="post" action="<%= base %>" data-sin-volver><% if(correccion){ %><input type="hidden" name="corregir" value="on"><% } %><% if(nueva){ %><input type="hidden" name="nueva" value="on"><input type="hidden" name="ultima" value="<%= h[0]?.id || '' %>"><% } %><% if(cambioRubrica){ %><input type="hidden" name="usar_rubrica" value="on"><% } %><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="anterior" value="<%= v?.id || '' %>"><input type="hidden" name="version" value="<%= plantilla.version %>">
 <fieldset <%= editable?'':'disabled' %>><legend>Evaluación</legend>
 <div class="g2"><div><label for="eva-fecha">Fecha</label><input id="eva-fecha" type="date" name="fecha" value="<%= x.fecha || '' %>"></div>
 <div><label for="eva-pro">Profesión</label><input id="eva-pro" name="profesion" value="<%= x.profesion || a.profesion || '' %>" maxlength="150"></div>
@@ -20,15 +29,16 @@
 <% if(plantilla.ponderacion){ %>
 <div class="g2">
 <label>Modalidad<select name="modalidad_entrevista">
-<% for(const [k,n] of [['','Por definir'],['presencial','Presencial'],['virtual','Virtual'],['telefonica','Telefónica']]){ %><option value="<%= k %>" <%= (x.modalidad_entrevista||'')===k?'selected':'' %>><%= n %></option><% } %>
+<% for(const [k,n] of [['','Por definir'],['presencial','Presencial'],['virtual','Virtual'],['hibrida','Híbrida'],['telefonica','Telefónica']]){ %><option value="<%= k %>" <%= (x.modalidad_entrevista||'')===k?'selected':'' %>><%= n %></option><% } %>
 </select></label>
 <label>Disponibilidad<input name="disponibilidad" maxlength="200" value="<%= x.disponibilidad || '' %>"></label>
-<div><p>Entrevistador · <strong><%= v?.autor || user.nombre %></strong></p></div>
+<% if(a.gh){ %><label>Entrevistador<input name="entrevistador" maxlength="160" value="<%= x.entrevistador || v?.autor || user.nombre %>"></label>
+<% }else{ %><div><p>Entrevistador · <strong><%= x.entrevistador || v?.autor || user.nombre %></strong></p></div><% } %>
 <label>Cargo del entrevistador<input name="cargo_entrevistador" maxlength="160" value="<%= x.cargo_entrevistador || '' %>"></label>
 </div>
-<p class="sub">Resultado ponderado guardado · <strong><%= notaPonderada==null?'Pendiente':notaPonderada.toFixed(2)+' de 5' %></strong></p>
+<p class="sub">Resultado de esta entrevista · <span class="chip <%= estadoTecnico.color %>"><%= estadoTecnico.texto %></span><% if(notaTecnica!=null&&!cambioRubrica){ %> · <%= notaTecnica %>/100<% } %></p>
 <% } %>
-<% if(plantilla.criterios.length){ %><p class="sub">Califica de 1 a 5, donde 5 es la calificación más alta.</p><% } %>
+<% if(plantilla.criterios.length){ %><p class="sub"><%= ponderada?instrucciones:'Califica de 1 a 5, donde 5 es la calificación más alta.' %></p><% } %>
 <% plantilla.criterios.forEach((n,i)=>{ %><div class="g2"><div><label for="eva-p<%= i %>"><%= n %><%= plantilla.ponderacion?' · '+plantilla.ponderacion[i].peso+' %':'' %></label><% if(plantilla.ponderacion){ %><p class="sub"><%= plantilla.ponderacion[i].indicador %></p><% } %><select id="eva-p<%= i %>" name="p<%= i %>"><option value="">Sin calificar</option><% [1,2,3,4,5].forEach(p=>{ %><option value="<%= p %>" <%= x.items?.[i]?.puntaje===p?'selected':'' %>><%= p %></option><% }) %></select></div>
 <div><label for="eva-e<%= i %>">Evidencia</label><input id="eva-e<%= i %>" name="e<%= i %>" maxlength="500" value="<%= x.items?.[i]?.evidencia || '' %>"></div></div><% }) %>
 <label for="eva-preg">Preguntas aplicadas y respuestas</label><textarea id="eva-preg" name="preguntas" rows="4" maxlength="2500"><%= x.preguntas || '' %></textarea>
@@ -38,9 +48,14 @@
 <label>Expectativa salarial<input name="expectativa_salarial" maxlength="200" value="<%= x.expectativa_salarial || '' %>"></label>
 <% } %>
 <label for="eva-c">Conclusión y observaciones</label><textarea id="eva-c" name="comentario" rows="3" maxlength="1500"><%= v?.comentario || '' %></textarea>
-<label for="eva-r">Resultado</label><select id="eva-r" name="resultado"><% Object.entries(estados).sort(([k],[j])=>(k==='pendiente'?-1:0)-(j==='pendiente'?-1:0)).forEach(([k,n])=>{ %><option value="<%= k %>" <%= (cambioRubrica?'pendiente':v?.resultado)===k?'selected':'' %>><%= n %></option><% }) %></select>
+<% if(!ponderada){ %><label for="eva-r">Resultado</label><select id="eva-r" name="resultado"><% Object.entries(estados).sort(([k],[j])=>(k==='pendiente'?-1:0)-(j==='pendiente'?-1:0)).forEach(([k,n])=>{ %><option value="<%= k %>" <%= (cambioRubrica?'pendiente':v?.resultado)===k?'selected':'' %>><%= n %></option><% }) %></select>
 <label for="eva-m">Motivo si no fue apto</label><input id="eva-m" maxlength="500" name="motivo" value="<%= x.motivo || '' %>">
-<% if(a.gh && etapa==='entrevista_tecnica'){ %><label class="chk"><input type="checkbox" name="compartir_ia" <%= v?.compartir_ia?'checked':'' %>> Permitir que el próximo análisis de CV use las calificaciones de esta entrevista como contexto.</label><% } %>
-<% if(editable){ %><p class="act"><button class="btn p">Guardar evaluación</button></p><% } %></fieldset>
+<% }else{ %><label for="eva-m">Motivo si no avanza</label><input id="eva-m" maxlength="500" name="motivo" value="<%= x.motivo || '' %>"><% } %>
+<% if(x.motivo_correccion&&!correccion){ %><p>Motivo de corrección · <%= x.motivo_correccion %></p><% } %>
+<% if(correccion){ %><label>Motivo de la corrección<input name="motivo_correccion" maxlength="500" required></label><% } %>
+<% if(editable){ %><p class="act"><% if(ponderada){ %><% if(!correccion){ %><button class="btn" name="accion" value="borrador">Guardar borrador</button><% } %> <button class="btn p" name="accion" value="finalizar"><%= correccion?'Guardar corrección':'Finalizar evaluación' %></button><% }else{ %><button class="btn p">Guardar evaluación</button><% } %></p><% } %></fieldset>
 </form></div></section>
+<% if(tecnica&&registros.length){ %><section class="caja"><div class="caja-h"><h3>Entrevistas registradas</h3></div><div class="caja-b"><ul>
+<% registros.forEach(j=>{ %><li><a href="<%= base %>?v=<%= j.id %>" data-modal><%= j.autor %> · #<%= j.id %></a>
+<span class="chip <%= j.estado.color %>"><%= j.estado.texto %></span><% if(j.nota!=null){ %> · <%= j.nota %>/100<% } %></li><% }) %></ul></div></section><% } %>
 <% if(h.length){ %><details class="caja"><summary>Versiones guardadas</summary><ul><% h.forEach(j=>{ %><li><a href="<%= base %>?v=<%= j.id %>" data-modal>Versión #<%= j.id %></a> · <%= estados[j.resultado] %> · <%= j.autor %></li><% }) %></ul></details><% } %>

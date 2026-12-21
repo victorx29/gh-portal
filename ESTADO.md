@@ -1,8 +1,9 @@
 # ESTADO.md — actualizar en cada entrega
 
-Última revisión: 16-12-2026, contra el código 0.9.7.9 (migraciones 001–031).
+Última revisión: 21-12-2026, contra el código 0.9.7.10 (migraciones 001–032).
 
 ## Versión
+- **En desarrollo:** 0.9.7.10. Guía técnica desde la requisición, múltiples entrevistas y consolidado. Ver UPDATE_0.9.7.10.md.
 - **Preparada para pruebas:** 0.9.7.9. Rúbrica integral, entrevista ponderada e historial de resúmenes de selección.
 - **Anterior:** 0.9.7.8. Columna operativa de Ingreso e historial tabular.
 - **Anterior:** 0.9.7.7. Postulados y confirmación de movimientos. Ver UPDATE_0.9.7.7.md.

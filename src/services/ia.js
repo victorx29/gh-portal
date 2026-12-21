@@ -142,21 +142,18 @@ async function solicitar(u, candId) {
     const pv = (await c.query('select v.contenido, p.nombre, p.codigo from perfil_version v join perfil p on p.id=v.perfil_id where v.id=$1', [ca.perfil_version_id])).rows[0];
     const rub = (await c.query('select * from ia_rubrica order by orden, clave')).rows, perfil = dimsDe(rub, pv.contenido);
     const solicitud = { profesion:ca.profesion,grado:ca.grado,experiencia:ca.experiencia,requisitos:ca.requisitos,peso:await pesoRequisicion(c) };
-    const {dims,pesoReq,referencias}=require('./ia_ponderacion').ponderar(perfil,solicitud);
+    const {dims,pesoReq,referencias,requisitosEntrevista}=require('./ia_ponderacion').ponderar(perfil,solicitud);
     solicitud.peso_aplicado=pesoReq;
     solicitud.contrastes=referencias;
     solicitud.preguntas_por_criterio=true;
+    solicitud.requisitos_entrevista=requisitosEntrevista.map(d=>({clave:d.clave,requisito:d.requisito,peso:d.peso,indispensable:d.indispensable}));
     // Sin ningún requisito del perfil, la IA solo tendría los criterios generales de GH: no se analiza (el perfil debe describirse)
     if (!dims.length) throw E(400, `El perfil ${pv.codigo} · ${pv.nombre} está «Sin descripción»: la IA no tiene contra qué comparar el CV. Complétalo o importa su Word`);
     const token = crypto.randomBytes(24).toString('hex');
     const pr = await PR.activo('analisis', c);   // versión de las instrucciones de GH con la que se hace (0.9.5)
-    const entrevista = (await c.query(`select id,plantilla,respuestas,compartir_ia from seleccion_evaluacion
-      where candidatura_id=$1 and etapa='entrevista_tecnica' order by id desc limit 1`, [candId])).rows[0];
-    const contexto = entrevista?.compartir_ia ? { evaluacion_id:String(entrevista.id), escala:'1 a 5',
-      calificaciones:entrevista.plantilla.criterios.map((criterio,i)=>({ criterio,puntaje:entrevista.respuestas.items?.[i]?.puntaje ?? null })) } : null;
-    const id = (await c.query(`insert into ia_analisis(candidatura_id,cv_archivo_id,perfil_version_id,rubrica,token,solicitado_por,prompt_id,entrevista_tecnica,solicitud)
-      values($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
-      [candId, ca.cv_archivo_id, ca.perfil_version_id, JSON.stringify(dims), token, u.id, pr.id,contexto,solicitud])).rows[0].id;
+    const id = (await c.query(`insert into ia_analisis(candidatura_id,cv_archivo_id,perfil_version_id,rubrica,token,solicitado_por,prompt_id,solicitud)
+      values($1,$2,$3,$4,$5,$6,$7,$8) returning id`,
+      [candId, ca.cv_archivo_id, ca.perfil_version_id, JSON.stringify(dims), token, u.id, pr.id,solicitud])).rows[0].id;
     const url = s => BASE() + '/api/ia/analisis/' + id + s + '?t=' + token;
     // El evento no lleva datos personales: n8n los lee con su clave desde url_datos
     await c.query('insert into evento_outbox(tipo,payload) values($1,$2)', ['cv.analizar', { analisis_id: id, requisicion: ca.codigo, url_datos: url(''), url_resultado: url('/resultado'), url_error: url('/error') }]);
@@ -216,7 +213,27 @@ async function recibirResultado(id, token, b) {
   const pesos = res.reduce((s, x) => s + x.peso, 0), total = pesos ? Math.round(res.reduce((s, x) => s + x.peso * x.puntaje / 5, 0) / pesos * 1000) / 10 : 0;
   const arr = (v, n, m) => (Array.isArray(v) ? v : []).slice(0, n).map(x => corto(x, m)).filter(Boolean);
   const resultado = { resumen: corto(b.resumen, 2500), criterios: res, fortalezas: arr(b.fortalezas, 10, 300), brechas: arr(b.brechas, 10, 300), preguntas: arr(b.preguntas, 10, 300), alertas: arr(b.alertas, 5, 300) };
-  if(a.solicitud?.preguntas_por_criterio) {
+  if(a.solicitud?.requisitos_entrevista?.length){
+    if(!Array.isArray(b.preguntas)||!b.preguntas.length)throw E(400,'Faltan preguntas para verificar la requisición');
+    const tipos={brecha:3,inconsistencia:3,aclaracion:2,profundizacion:1};
+    const unicas=new Set();
+    const preguntas=b.preguntas.slice(0,10).map(p=>{
+      const d=a.solicitud.requisitos_entrevista.find(r=>r.clave===p?.clave);
+      if(!d||!Object.hasOwn(tipos,p.tipo)||typeof p.hallazgo!=='string'||!p.hallazgo.trim()||
+        typeof p.texto!=='string'||!p.texto.trim())throw E(400,'Cada pregunta debe identificar un requisito y el punto que busca validar');
+      return {clave:d.clave,requisito:corto(d.requisito,500),tipo:p.tipo,hallazgo:corto(p.hallazgo,300),
+        texto:corto(p.texto,550),peso:d.peso,indispensable:d.indispensable};
+    }).filter(p=>{
+      const clave=p.texto.toLocaleLowerCase('es');
+      if(unicas.has(clave))return false;
+      unicas.add(clave);
+      return true;
+    });
+    preguntas.sort((a,b)=>b.peso*tipos[b.tipo]-a.peso*tipos[a.tipo]||Number(!!b.indispensable)-Number(!!a.indispensable)||tipos[b.tipo]-tipos[a.tipo]);
+    resultado.guia_entrevista=preguntas;
+    resultado.preguntas=preguntas.map(p=>p.texto+' (Requisición: '+p.requisito+')');
+    resultado.alertas.push(...(a.solicitud.contrastes||[]));
+  }else if(a.solicitud?.preguntas_por_criterio) {
     if(!Array.isArray(b.preguntas)||!b.preguntas.length) throw E(400,'Faltan preguntas de entrevista por criterio');
     const preguntas=b.preguntas.slice(0,10).map(p=>{
       const d=res.find(d=>d.clave===p?.clave);
@@ -233,14 +250,18 @@ async function recibirResultado(id, token, b) {
   if(a.solicitud?.requisitos?.some(r=>r.revisar)) resultado.alertas.unshift('Hay requisitos breves o genéricos. Verifica su alcance con el solicitante.');
   if (!resultado.resumen) throw E(400, 'Falta el resumen');
   await tx(async c => {
-    await c.query(`update ia_analisis set estado='listo', resultado=$2, puntaje=$3, modelo=$4, recibido_en=now() where id=$1`, [id, resultado, total, corto(b.modelo, 120) || null]);
+    const guardado=await c.query(`update ia_analisis set estado='listo', resultado=$2, puntaje=$3, modelo=$4, recibido_en=now()
+      where id=$1 and estado='pendiente'`, [id, resultado, total, corto(b.modelo, 120) || null]);
+    if(!guardado.rowCount)throw E(409,'El análisis ya terminó');
     if (b.texto_cv) await c.query('update cv_archivo set texto=$2 where id=$1 and texto is null', [a.cv_archivo_id, String(b.texto_cv).slice(0, MAX_TEXTO)]);
   });
   return { ok: true, puntaje: total };
 }
 async function recibirError(id, token, b) {
   const a = await autorizado(id, token); if (a.estado !== 'pendiente') throw E(409, 'El análisis ya terminó');
-  await q(`update ia_analisis set estado='error', error=$2, recibido_en=now() where id=$1`, [id, corto((b || {}).mensaje || 'Error sin detalle', 1000)]);
+  const guardado=await q(`update ia_analisis set estado='error', error=$2, recibido_en=now() where id=$1 and estado='pendiente'`,
+    [id, corto((b || {}).mensaje || 'Error sin detalle', 1000)]);
+  if(!guardado.rowCount)throw E(409,'El análisis ya terminó');
   return { ok: true };
 }
 

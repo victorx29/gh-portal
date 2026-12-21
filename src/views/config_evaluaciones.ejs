@@ -5,7 +5,7 @@
 <form method="post" action="/config/elegibles/formatos/rubrica-integral">
 <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= rubrica.version %>">
 <div class="g2">
-<% for(const [k,n] of [['cv','Análisis de CV (%)'],['entrevista','Entrevista técnica (%)'],['psicotecnico','Psicotécnico (%)'],['minimo','Mínimo de referencia (sobre 100)']]){ %>
+<% for(const [k,n] of [['cv','Análisis de CV (%)'],['entrevista','Entrevista técnica (%)'],['psicotecnico','Psicotécnico (%)'],['minimo','Mínimo de referencia integral (sobre 100)'],['corte_alto','Entrevista · Altamente recomendable (mínimo)'],['corte_admisible','Entrevista · Admisible (mínimo)'],['corte_condicional','Entrevista · Condicional (mínimo)']]){ %>
 <label><%= n %><input name="<%= k %>" type="number" min="0" max="100" step="1" required value="<%= rubrica[k] %>"></label><% } %>
 </div>
 <p class="sub">Los tres pesos deben sumar 100 %. El mínimo avisa al completar la evaluación. El psicotécnico conserva su peso pendiente mientras GH define su escala.</p>

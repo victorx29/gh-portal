@@ -3,7 +3,7 @@
 <% if(archivos.length){ %><section class="caja"><div class="caja-h"><h3>Versiones del CV</h3></div><div class="caja-b"><ul><% archivos.forEach(v=>{ %><li><a href="/cv/<%= v.id %>" data-sin-carga><%= v.nombre_original %></a> · <%= fecha(v.subido_en) %></li><% }) %></ul></div></section><% } %>
 <section class="caja"><div class="caja-h"><h3>Evaluaciones con formato</h3></div><div class="caja-b">
 <% if(!evaluaciones.length){ %><p class="empty">Sin evaluaciones guardadas.</p><% } %>
-<ul><% evaluaciones.forEach(e=>{ %><li><a href="/candidaturas/<%= a.id %>/evaluaciones/<%= e.etapa %>?v=<%= e.id %>" data-modal><%= etapas[e.etapa]?.nombre %></a> · <%= estados[e.resultado] %> · <%= fecha(e.creado_en) %></li><% }) %></ul></div></section>
+<ul><% evaluaciones.forEach(e=>{ %><li><a href="/candidaturas/<%= a.id %>/evaluaciones/<%= e.etapa %>?v=<%= e.id %>" data-modal><%= etapas[e.etapa]?.nombre %></a> · <% if(e.clasificacion){ %><span class="chip <%= e.clasificacion.color %>"><%= e.clasificacion.texto %></span><% }else{ %><%= estados[e.resultado] %><% } %> · <%= e.entrevistador %> · <%= fecha(e.creado_en) %></li><% }) %></ul></div></section>
 <section class="caja"><div class="caja-h"><h3>Registros de etapas</h3></div><div class="caja-b">
 <% revisiones.forEach(e=>{ %><div class="log"><b><%= e.etapa.replaceAll('_',' ') %> · <%= estados[e.registro.resultado] %></b> · <%= fecha(e.creado_en) %><% if(e.registro.nota){ %><p><%= e.registro.nota %></p><% } %></div><% }) %></div></section>
 <section class="caja"><div class="caja-h"><h3>Análisis de IA del CV</h3></div><div class="caja-b">

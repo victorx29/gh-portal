@@ -1,5 +1,6 @@
 <section class="caja"><div class="caja-h"><h3>Evaluación integral</h3><span class="chip">Rúbrica v<%= puntajeIntegral.version %></span></div>
 <div class="caja-b"><p><strong><%= puntajeIntegral.puntos %> puntos</strong> · <%= puntajeIntegral.cobertura %> % evaluado</p>
+<% if(puntajeIntegral.tecnica){ const t=puntajeIntegral.tecnica; %><p><span class="chip <%= t.color %>"><%= t.texto %></span> · <%= t.cantidad %> entrevistas finalizadas<% if(t.pendientes){ %> · <%= t.pendientes %> pendientes · Provisional<% } %></p><% } %>
 <div class="tw"><table><thead><tr><th>Componente</th><th>Peso</th><th>Nota</th><th>Aporte</th></tr></thead>
 <tbody><% for(const c of puntajeIntegral.componentes){ %><tr><td><%= c.nombre %></td><td><%= c.peso %> %</td><td><%= c.nota==null?'Pendiente':c.nota+'/100' %></td><td><%= c.aporte??'—' %></td></tr><% } %></tbody></table></div>
 <% if(puntajeIntegral.bajoMinimo){ %><p class="flash wa">Nota por debajo del mínimo sugerido de <%= puntajeIntegral.minimo %>/100. Gestión Humana decide el avance.</p><% } %>

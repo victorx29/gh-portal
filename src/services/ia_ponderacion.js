@@ -14,10 +14,11 @@ function ponderar(perfil, solicitud) {
     if(misma) {
       misma.nombre+=' · '+nombre;
       if(campo) misma.campos.push(campo);
+      if(nombre==='indispensable')misma.indispensable=true;
       return;
     }
     vacante.push({clave:'vacante.'+(vacante.length+1),nombre:'Requisición · '+nombre+' · '+texto,
-      fuente:'requisicion',requisito:texto,campos:campo?[campo]:[],contraste:[]});
+      fuente:'requisicion',requisito:texto,indispensable:nombre==='indispensable',campos:campo?[campo]:[],contraste:[]});
   }
   incluir('Profesión',solicitud.profesion);
   incluir('Grado',solicitud.grado,'educacion');
@@ -37,12 +38,12 @@ function ponderar(perfil, solicitud) {
   const totalPerfil=perfil.reduce((n,x)=>n+x.peso,0);
   if(solicitud.peso===0 && perfil.length) return {
     dims:perfil.map(d=>({...d,fuente:'perfil',peso:100*d.peso/totalPerfil})),
-    pesoReq:0,referencias
+    pesoReq:0,referencias,requisitosEntrevista:vacante.map(d=>({...d,peso:0}))
   };
   const pesoReq=!vacante.length?0:!independientes.length?100:solicitud.peso;
   const total=independientes.reduce((s,d)=>s+d.peso,0);
   const dims=[...independientes.map(d=>({...d,fuente:'perfil',peso:d.peso*(100-pesoReq)/total})),
     ...vacante.map(d=>({...d,peso:pesoReq/vacante.length}))].filter(d=>d.peso>0);
-  return {dims,pesoReq,referencias};
+  return {dims,pesoReq,referencias,requisitosEntrevista:vacante.map(d=>({...d,peso:pesoReq/vacante.length}))};
 }
 module.exports={ponderar};

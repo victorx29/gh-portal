@@ -7,6 +7,9 @@ const ETAPAS = {
   psicotecnico:{ nombre:'Evaluación psicotécnica',codigo:'Formato interno configurable' }
 };
 const ESTADOS = { apto:'Apto',no_apto:'No apto',pendiente:'Pendiente' };
+const INSTRUCCIONES = "Instrucciones: Seleccione en la columna 'Calificación' un valor del 1 al 5 (1 = No cumple / Deficiente, 2 = Por debajo de lo esperado, 3 = Cumple lo esperado, 4 = Supera lo esperado, 5 = Referente / Sobresaliente). Registre hechos observables en 'Evidencia'.";
+const raiz = v => v.entrevista_raiz || v.id;
+const estadoGuardado = (v, config) => PC.ESTADOS_TECNICOS[v?.respuestas?.resultado_tecnico?.estado || PC.clasificar(v?PC.notaGuardada(v):null,config)];
 const texto = (v,n=1500) => String(v ?? '').replace(/\u0000/g,'').trim().slice(0,n);
 const base = `select ca.id,ca.etapa,ca.codigo postulacion, r.id req_id,r.codigo requisicion,r.solicitante_id,r.estado estado_req,r.empresa_id,
   c.nombre,c.cedula,el.formacion, el.nombres,el.apellidos,el.profesion,el.experiencia,p.nombre cargo,un.nombre area
@@ -32,25 +35,47 @@ async function lista(u,req) {
     select 1 from seleccion_evaluacion e where e.candidatura_id=ca.id and e.etapa='entrevista_tecnica')) order by ca.id`, [req])).rows;
   return { r,a };
 }
-async function detalle(u,id,etapa,version,usarVigente=false) {
+async function detalle(u,id,etapa,version,usarVigente=false,nueva=false,corregir=false) {
   const a = await acceso({query:q},u,id,etapa);
   if (!a.gh) delete a.cedula;
   const h = (await q(`select e.*,us.nombre autor from seleccion_evaluacion e left join usuario us on us.id=e.autor_id
     where e.candidatura_id=$1 and e.etapa=$2 order by e.id desc`,[id,etapa])).rows;
   if (!a.editable && !h.length && !P.esGH(u)) throw E(404,'Evaluación no disponible');
-  const v = version ? h.find(x=>String(x.id)===String(version)) : h[0];
+  const tecnica=etapa==='entrevista_tecnica';
+  const v = version ? h.find(x=>String(x.id)===String(version)) : nueva&&tecnica&&a.editable ? null : h[0];
+  const ultima=tecnica&&v?h.find(x=>raiz(x)===raiz(v)):h[0];
+  const finalizada=!!v?.respuestas?.resultado_tecnico;
+  const puedeCorregir=finalizada&&a.editable&&a.gh&&v.id===ultima?.id;
+  const correccion=puedeCorregir&&corregir;
+  const editable=a.editable&&(!v||v.id===ultima?.id&&(!finalizada||correccion));
   if (version && !v) throw E(404,'Versión no encontrada');
   const vigente=(await q('select etapa,version,criterios,ponderacion from seleccion_plantilla where etapa=$1',[etapa])).rows[0];
-  const puedeCambiarRubrica=etapa==='entrevista_tecnica'&&!!v&&a.editable&&v.id===h[0]?.id&&v.plantilla.version!==vigente.version;
-  const cambioRubrica=puedeCambiarRubrica&&!version&&usarVigente;
+  const puedeCambiarRubrica=etapa==='entrevista_tecnica'&&!!v&&editable&&v.plantilla.version!==vigente.version;
+  const cambioRubrica=puedeCambiarRubrica&&usarVigente;
   const plantilla = cambioRubrica?vigente:v?.plantilla||vigente;
-  const analisis = etapa==='entrevista_tecnica' ? (await q(`select id,resultado->'preguntas' preguntas
+  const analisis = etapa==='entrevista_tecnica' ? (await q(`select id,resultado->'preguntas' preguntas,resultado->'guia_entrevista' guia
     from ia_analisis where candidatura_id=$1 and cv_archivo_id=(select cv_archivo_id from candidatura where id=$1) and estado='listo' order by id desc limit 1`,[id])).rows[0] : null;
-  const preguntas=analisis?.preguntas;
+  const guardada=v?.respuestas?.guia_ia;
+  const preguntas=v?.respuestas?.resultado_tecnico ? guardada?.preguntas : guardada?.preguntas??analisis?.preguntas;
+  const guia=Array.isArray(guardada?.guia) ? guardada.guia : !guardada&&!finalizada&&Array.isArray(analisis?.guia)?analisis.guia:[];
+  const config=tecnica ? await PC.rubrica() : null;
+  const agregado=tecnica ? (await PC.evidencias({query:q},[id])).get(id) : null;
+  const integral=agregado ? PC.calcular(config,null,agregado) : null;
+  const vistos=new Set();
+  const registros=h.filter(x=>{
+    const clave=raiz(x);
+    if(vistos.has(clave))return false;
+    vistos.add(clave);
+    return true;
+  }).map(x=>({id:x.id,autor:x.respuestas?.entrevistador||x.autor,estado:tecnica?estadoGuardado(x,config):null,nota:tecnica?PC.notaGuardada(x):null}));
   const adjuntos=(await q('select id,nombre,creado_en from seleccion_archivo where candidatura_id=$1 and etapa=$2 order by id desc',[id,etapa])).rows;
   const psicotecnica=etapa==='psicotecnico' && (await q("select id from seleccion_archivo where candidatura_id is null and etapa='psicotecnico' order by id desc limit 1")).rows[0];
   const sugeridas=(await q('select d.preguntas,d.creado_en,u.nombre autor from seleccion_descarga d join usuario u on u.id=d.usuario_id where candidatura_id=$1 and etapa=$2 order by d.id desc',[id,etapa])).rows;
-  return { a,h,v,plantilla,puedeCambiarRubrica,cambioRubrica,notaPonderada:cambioRubrica?null:PC.entrevista(plantilla,v?.respuestas), adjuntos,psicotecnica,sugeridas,analisisId:analisis?.id,etapa, tipo:ETAPAS[etapa], estados:ESTADOS, preguntas:Array.isArray(preguntas)?preguntas.filter(x=>typeof x==='string').slice(0,10):[] };
+  return { a,h,v,plantilla,puedeCambiarRubrica,cambioRubrica,editable,puedeCorregir,correccion,instrucciones:INSTRUCCIONES,
+    nueva:tecnica&&!v, registros, integral, guia, estadoTecnico:tecnica?estadoGuardado(v,config):null,
+    notaTecnica:tecnica&&v?PC.notaGuardada(v):null,
+    pesoTecnico:v?.respuestas?.resultado_tecnico?.config.entrevista??config?.entrevista,
+    adjuntos,psicotecnica,sugeridas,analisisId:v?.respuestas?.guia_ia?.analisis_id??analisis?.id,etapa, tipo:ETAPAS[etapa], estados:ESTADOS, preguntas:Array.isArray(preguntas)?preguntas.filter(x=>typeof x==='string').slice(0,10):[] };
 }
 async function plantillas(u) {
   if (!P.esGH(u)) throw E(403,'Solo Gestión Humana configura las plantillas');
@@ -84,39 +109,82 @@ async function guardar(u,id,etapa,b) {
     const a = await acceso(c,u,id,etapa,true);
     const pl = await PL.resolver(a.empresa_id,'seleccion',c), et=pl.etapas.find(e=>e.clave===etapa && e.clase==='normal');
     if (!et) throw E(400,'La etapa ya no está activa');
-    const anterior = (await c.query('select * from seleccion_evaluacion where candidatura_id=$1 and etapa=$2 order by id desc limit 1',[id,etapa])).rows[0];
-    const usarVigente=etapa==='entrevista_tecnica'&&b.usar_rubrica==='on';
+    const tecnica=etapa==='entrevista_tecnica';
+    const nueva=tecnica&&b.nueva==='on';
+    const {rows:[ultima]}=await c.query('select * from seleccion_evaluacion where candidatura_id=$1 and etapa=$2 order by id desc limit 1',[id,etapa]);
+    let anterior=ultima;
+    if(tecnica){
+      if(nueva){
+        if(String(ultima?.id||'')!==String(b.ultima||''))throw E(409,'Cambió la lista de entrevistas. Vuelve a abrir la ficha.');
+        anterior=null;
+      }else if(/^\d+$/.test(String(b.anterior||''))){
+        const {rows:[version]}=await c.query('select id,entrevista_raiz from seleccion_evaluacion where id=$3 and candidatura_id=$1 and etapa=$2',[id,etapa,b.anterior]);
+        if(!version)throw E(404,'Entrevista no encontrada');
+        anterior=(await c.query(`select * from seleccion_evaluacion where candidatura_id=$1 and etapa=$2 and coalesce(entrevista_raiz,id)=$3
+          order by id desc limit 1`,[id,etapa,raiz(version)])).rows[0];
+      }
+      if(anterior?.respuestas?.resultado_tecnico&&(!a.gh||b.corregir!=='on'||b.accion!=='finalizar'))
+        throw E(409,'Solo GH puede corregir una entrevista finalizada desde su última revisión.');
+    }
+    const usarVigente=tecnica&&b.usar_rubrica==='on';
     const plantilla = !usarVigente&&anterior?.plantilla || (await c.query('select etapa,version,criterios,ponderacion from seleccion_plantilla where etapa=$1',[etapa])).rows[0];
     if (String(anterior?.id || '')!==String(b.anterior || '') || String(plantilla.version)!==String(b.version || ''))
       throw E(409,'La evaluación o el formato cambió. Abre de nuevo la ficha.');
-    if (!Object.hasOwn(ESTADOS,b.resultado)) throw E(400,'Selecciona el resultado');
+    const ponderada=tecnica&&!!plantilla.ponderacion;
+    if(ponderada&&!['borrador','finalizar'].includes(b.accion))throw E(400,'Elige si quieres guardar un borrador o finalizar la entrevista');
+    let resultado=ponderada?'pendiente':b.resultado;
+    if (!Object.hasOwn(ESTADOS,resultado)) throw E(400,'Selecciona el resultado');
     const comentario=texto(b.comentario);
-    if (b.resultado!=='pendiente' && !comentario) throw E(400,'Escribe la conclusión de la evaluación');
+    if ((resultado!=='pendiente'||b.accion==='finalizar') && !comentario) throw E(400,'Escribe la conclusión de la evaluación');
     const items=plantilla.criterios.map((_,i)=>{
-      const puntaje=texto(b['p'+i],2);
+      const puntaje=String(b['p'+i]??'').trim();
       if (puntaje && !/^[1-5]$/.test(puntaje)) throw E(400,'La escala es de 1 a 5');
-      if (!puntaje && b.resultado==='apto') throw E(400,'Califica todos los criterios para registrar Apto');
+      if (!puntaje && resultado==='apto') throw E(400,'Califica todos los criterios para registrar Apto');
       return { puntaje:puntaje?+puntaje:null,evidencia:texto(b['e'+i],500) };
     });
     const respuestas={ items, fecha: texto(b.fecha,10), profesion:texto(b.profesion,150), experiencia:texto(b.experiencia,150),
       preguntas:texto(b.preguntas,2500), motivo:texto(b.motivo,500) };
     if(etapa==='entrevista_tecnica'&&plantilla.ponderacion){
-      if(!['','presencial','virtual','telefonica'].includes(String(b.modalidad_entrevista||'')))throw E(400,'Revisa la modalidad de entrevista');
+      if(!['','presencial','virtual','hibrida','telefonica'].includes(String(b.modalidad_entrevista||'')))throw E(400,'Revisa la modalidad de entrevista');
       Object.assign(respuestas,{modalidad_entrevista:texto(b.modalidad_entrevista,20),disponibilidad:texto(b.disponibilidad,200),
         cargo_entrevistador:texto(b.cargo_entrevistador,160),fortalezas:texto(b.fortalezas,1500),brechas:texto(b.brechas,1500),
         expectativa_salarial:texto(b.expectativa_salarial,200)});
     }
     if (respuestas.fecha && (!/^\d{4}-\d{2}-\d{2}$/.test(respuestas.fecha) || !Number.isFinite(Date.parse(respuestas.fecha)) ||
         new Date(respuestas.fecha).toISOString().slice(0,10)!==respuestas.fecha)) throw E(400,'La fecha de evaluación no es válida');
-    if (b.resultado==='no_apto' && !respuestas.motivo) throw E(400,'Indica el motivo si el resultado es No apto');
-    const compartir = etapa==='entrevista_tecnica' && a.gh && b.compartir_ia==='on';
-    const x = (await c.query(`insert into seleccion_evaluacion(candidatura_id,etapa,plantilla,respuestas,resultado,comentario,autor_id,compartir_ia)
-      values($1,$2,$3,$4,$5,$6,$7,$8) returning id`, [id,etapa,plantilla,respuestas,b.resultado,comentario,u.id,compartir])).rows[0];
-    // Conserva el checklist que ya registró GH y sincroniza el resultado que consume el tablero.
+    if(ponderada){
+      if(anterior?.respuestas?.resultado_tecnico){
+        respuestas.motivo_correccion=texto(b.motivo_correccion,500);
+        if(!respuestas.motivo_correccion)throw E(400,'Indica el motivo de la corrección');
+      }
+      respuestas.entrevistador=a.gh&&texto(b.entrevistador,160)||u.nombre;
+      const {rows:[guia]}=await c.query(`select i.id analisis_id,i.resultado->'preguntas' preguntas,i.resultado->'guia_entrevista' guia from ia_analisis i
+        join candidatura ca on ca.id=i.candidatura_id and ca.cv_archivo_id=i.cv_archivo_id
+        where i.candidatura_id=$1 and i.estado='listo' order by i.id desc limit 1`,[id]);
+      if(anterior?.respuestas?.guia_ia||guia)respuestas.guia_ia=anterior?.respuestas?.guia_ia||guia;
+      if(b.accion==='finalizar'){
+        const nota5=PC.entrevista(plantilla,respuestas);
+        if(nota5==null)throw E(400,'Completa todas las calificaciones para finalizar');
+        const config=await PC.rubrica(c);
+        const nota=PC.redondear(nota5*20),estado=PC.clasificar(nota,config);
+        respuestas.resultado_tecnico={nota,estado,config};
+        resultado=PC.ESTADOS_TECNICOS[estado].registro;
+      }
+    }
+    if (!ponderada && resultado==='no_apto' && !respuestas.motivo) throw E(400,'Indica el motivo si el resultado es No apto');
+    const x = (await c.query(`insert into seleccion_evaluacion(candidatura_id,etapa,plantilla,respuestas,resultado,comentario,autor_id,entrevista_raiz)
+      values($1,$2,$3,$4,$5,$6,$7,$8) returning id`, [id,etapa,plantilla,respuestas,resultado,comentario,u.id,tecnica&&anterior?raiz(anterior):null])).rows[0];
+    if(tecnica){
+      const config=respuestas.resultado_tecnico?.config||await PC.rubrica(c);
+      const agregado=(await PC.evidencias(c,[id])).get(id)?.entrevista_tecnica;
+      resultado=PC.ESTADOS_TECNICOS[PC.clasificar(agregado?.nota,config)].registro;
+    }
+    // Conserva el checklist de GH y sincroniza el resultado que consume el tablero.
     await c.query(`insert into etapa_registro(tipo,entidad_id,etapa,resultado,registrado_por) values('candidatura',$1,$2,$3,$4)
-      on conflict(tipo,entidad_id,etapa) do update set resultado=excluded.resultado,registrado_por=excluded.registrado_por,actualizado_en=now()`, [id,etapa,b.resultado,u.id]);
-    await c.query("insert into historial(usuario_id,entidad,entidad_id,accion,detalle) values($1,'candidatura',$2,'evaluar',$3)",[u.id,String(id),{ etapa,evaluacion_id:x.id }]);
-    if(etapa==='entrevista_tecnica' && b.resultado!=='pendiente'){
+      on conflict(tipo,entidad_id,etapa) do update set resultado=excluded.resultado,registrado_por=excluded.registrado_por,actualizado_en=now()`, [id,etapa,resultado,u.id]);
+    await c.query("insert into historial(usuario_id,entidad,entidad_id,accion,detalle) values($1,'candidatura',$2,'evaluar',$3)",[u.id,String(id),{ etapa,evaluacion_id:x.id,
+      ...(respuestas.motivo_correccion?{revision_de:anterior.id,motivo:respuestas.motivo_correccion}:{}) }]);
+    if(tecnica && (respuestas.resultado_tecnico||!ponderada&&b.resultado!=='pendiente')){
       await require('./avisos').interno(c,a.req_id,'evaluacion','/candidaturas/'+id+'/evaluaciones',['gh']);
     }
     return x.id;
@@ -126,7 +194,11 @@ async function historial(u,id) {
   if (!P.esGH(u)) throw E(403,'Solo Gestión Humana consulta el historial completo de selección');
   const a = (await q(base+' where ca.id=$1',[id])).rows[0]; if (!a) throw E(404,'Candidatura no encontrada');
   const revisiones = (await q('select etapa,registro,creado_en from candidatura_registro_version where candidatura_id=$1 order by id desc',[id])).rows;
-  const evaluaciones = (await q('select id,etapa,resultado,creado_en from seleccion_evaluacion where candidatura_id=$1 order by id desc',[id])).rows;
+  const evaluaciones = (await q(`select e.id,e.etapa,e.resultado,e.creado_en,
+    e.respuestas->'resultado_tecnico'->>'estado' estado_tecnico,
+    coalesce(e.respuestas->>'entrevistador',u.nombre) entrevistador
+    from seleccion_evaluacion e left join usuario u on u.id=e.autor_id where e.candidatura_id=$1 order by e.id desc`,[id])).rows;
+  for(const e of evaluaciones)if(e.estado_tecnico)e.clasificacion=PC.ESTADOS_TECNICOS[e.estado_tecnico];
   const analisis = (await q('select id,estado,puntaje,resultado,solicitado_en,modelo from ia_analisis where candidatura_id=$1 order by id desc',[id])).rows;
   const archivos = (await q(`select distinct v.id,v.nombre_original,v.subido_en from candidatura ca join cv_archivo v on v.requisicion_id=ca.requisicion_id
     and (v.candidato_id=ca.candidato_id or v.id=ca.cv_archivo_id or exists(select 1 from ia_analisis i where i.candidatura_id=ca.id and i.cv_archivo_id=v.id))
@@ -199,16 +271,16 @@ async function entrevista(d) {
     escribir('EVALUACIÓN DE ENTREVISTA TÉCNICA Y POR COMPETENCIAS',49,y-23,12,fuerte,rgb(1,1,1));
     y-=38;
     titulo('DATOS DEL CANDIDATO Y DEL PROCESO');
-    const modalidad={presencial:'Presencial',virtual:'Virtual',telefonica:'Telefónica'};
+    const modalidad={presencial:'Presencial',virtual:'Virtual',hibrida:'Híbrida',telefonica:'Telefónica'};
     fila(['Apellidos y nombres: '+a.nombre,'Fecha: '+(x.fecha||'_______'),'Modalidad: '+(modalidad[x.modalidad_entrevista]||'_______')],[255,120,138]);
     fila(['Cédula / ID: '+(a.gh&&a.cedula||'_______'),'Edad: _______','Años de experiencia en el área: '+(x.experiencia||'_______')],[200,91,222]);
     fila(['Profesión / Formación: '+(x.profesion||a.profesion||a.formacion?.titulo||'_______'),'Cargo: '+a.cargo,'Área / Gerencia: '+(a.area||'_______')],[175,169,169]);
-    fila(['Entrevistador: '+(d.v?.autor||'_______'),'Cargo: '+(x.cargo_entrevistador||'_______'),'Disponibilidad: '+(x.disponibilidad||'_______')],[175,169,169]);
+    fila(['Entrevistador: '+(x.entrevistador||d.v?.autor||'_______'),'Cargo: '+(x.cargo_entrevistador||'_______'),'Disponibilidad: '+(x.disponibilidad||'_______')],[175,169,169]);
     y-=10;
-    const anchos=[100,153,39,47,51,123];
-    const cabecera=()=>fila(['Competencia','Indicadores observables','Peso','Nota 1–5','Pond.','Evidencia'],anchos,25,true);
+    const anchos=[100,153,39,79,142];
+    const cabecera=()=>fila(['Competencia','Indicadores observables','Peso','Calificación','Evidencia'],anchos,25,true);
     titulo('EVALUACIÓN POR COMPETENCIAS Y CRITERIOS TÉCNICOS');
-    fila(['Califica de 1 (no cumple) a 5 (sobresaliente). Registra hechos observables.']);
+    fila([INSTRUCCIONES]);
     for(const [bloque,nombre] of [['tecnico','IDONEIDAD TÉCNICA Y DEL CARGO'],['conductual','COMPETENCIAS CONDUCTUALES']]){
       const indices=d.plantilla.ponderacion.map((f,i)=>f.bloque===bloque?i:-1).filter(i=>i>=0);
       if(y<150)nueva();
@@ -217,24 +289,31 @@ async function entrevista(d) {
       for(const i of indices){
         if(y<140){nueva();cabecera();}
         const f=d.plantilla.ponderacion[i],it=x.items?.[i],n=it?.puntaje;
-        fila([f.nombre,f.indicador,f.peso+' %',n??'—',n==null?'—':(n*f.peso/100).toFixed(2),it?.evidencia||''],anchos,43);
+        fila([f.nombre,f.indicador,f.peso+' %',n??'—',it?.evidencia||''],anchos,43);
       }
     }
-    const nota=PC.entrevista(d.plantilla,d.v?.respuestas);
+    const nota=d.notaTecnica;
     if(y<195)nueva();
-    titulo('RESULTADO PONDERADO DE LA ENTREVISTA · '+(nota==null?'Pendiente de evaluación':nota.toFixed(2)+' de 5'));
+    titulo(d.estadoTecnico.texto);
+    fila(['Puntaje técnico: '+(nota==null?'Pendiente':nota+'/100'),'Aporte: '+(nota==null?'Pendiente':PC.redondear(nota*d.pesoTecnico/100)+' de '+d.pesoTecnico+' puntos')],[255,258]);
     titulo('SÍNTESIS Y DECISIÓN');
     fila(['Fortalezas: '+(x.fortalezas||'')],[513],32);
     fila(['Brechas / riesgos: '+(x.brechas||'')],[513],32);
     fila(['Observaciones: '+(d.v?.comentario||''),'Expectativa salarial: '+(x.expectativa_salarial||'')],[340,173],36);
-    fila(['Decisión: '+(ESTADOS[d.v?.resultado]||'Pendiente'),'Motivo si no avanza: '+(x.motivo||'')],[190,323],33);
+    fila(['Decisión de selección: '+(d.v?'Consultar expediente':'_______'),'Motivo si no avanza: '+(x.motivo||'')],[190,323],33);
     if(y<100)nueva();
     fila(['Firma del entrevistador','Validado por Gestión Humana','Aprobado por Gerencia solicitante'],[171,171,171],60);
     if(x.preguntas||d.preguntas?.length){
       nueva();
       if(d.preguntas?.length){
         titulo('ANEXO · PREGUNTAS SUGERIDAS POR IA');
-        d.preguntas.forEach((p,i)=>{parrafo((i+1)+'. '+p);fila([''],[513],31);});
+        if(d.guia?.length)d.guia.forEach(({requisito,hallazgo,texto},i)=>{
+          fila([(i+1)+'. '+requisito],[513],25,true);
+          parrafo('Por verificar: '+hallazgo);
+          parrafo(texto);
+          fila([''],[513],31);
+        });
+        else d.preguntas.forEach((p,i)=>{parrafo((i+1)+'. '+p);fila([''],[513],31);});
       }
       if(x.preguntas){titulo('PREGUNTAS APLICADAS Y RESPUESTAS');parrafo(x.preguntas);}
     }
