@@ -10,15 +10,15 @@ r.get(C+'/evaluaciones',w(async(req,res)=>modal(req,res,'evaluacion_historial',{
 r.get(C+'/evaluaciones'+T,w(async(req,res)=>modal(req,res,'evaluacion_form',{title:EV.ETAPAS[req.params.etapa].nombre,nav:'pipeline',
   ...await EV.detalle(req.user,+req.params.id,req.params.etapa,req.query.v,req.query.rubrica==='vigente',req.query.nueva==='1',req.query.corregir==='1')})));
 r.get(C+'/evaluaciones'+T+'/formato.pdf',w(async(req,res)=>{
-  const d=await EV.detalle(req.user,+req.params.id,req.params.etapa,req.query.v);
-  const b=await EV.pdf({...d,preguntas:[]});
+  const d=await EV.detalle(req.user,+req.params.id,req.params.etapa,req.query.v,req.query.rubrica==='vigente',req.query.nueva==='1');
+  const b=await EV.pdf({...d,preguntas:[],guia:[]});
   res.attachment(d.a.postulacion+'-'+d.etapa+'.pdf').type('application/pdf').send(b);
 }));
 const {q}=require('../db'),{E}=require('../util'),P=require('../services/perm'),PC=require('../services/seleccion_puntaje');
 const destinoPdf=req=>destino(req)+'/formato.pdf';
-r.get(C+'/evaluaciones'+T+'/descargar',w(async(req,res)=>modal(req,res,'evaluacion_descargar',{title:'Descargar ficha de entrevista',nav:'pipeline',base:destinoPdf(req),...await EV.detalle(req.user,+req.params.id,req.params.etapa,req.query.v,false,req.query.nueva==='1')})));
+r.get(C+'/evaluaciones'+T+'/descargar',w(async(req,res)=>modal(req,res,'evaluacion_descargar',{title:'Descargar ficha de entrevista',nav:'pipeline',base:destinoPdf(req),...await EV.detalle(req.user,+req.params.id,req.params.etapa,req.query.v,req.query.rubrica==='vigente',req.query.nueva==='1')})));
 r.post(C+'/evaluaciones'+T+'/formato.pdf',w(async(req,res)=>{
-  const d=await EV.detalle(req.user,+req.params.id,req.params.etapa,req.body.v,false,req.body.nueva==='1');
+  const d=await EV.detalle(req.user,+req.params.id,req.params.etapa,req.body.v,req.body.rubrica==='vigente',req.body.nueva==='1');
   if(!['si','no'].includes(req.body.incluir)) throw E(400,'Elige si quieres agregar las preguntas');
   const incluir=req.body.incluir==='si';
   if(incluir && (!d.preguntas.length || String(d.analisisId)!==String(req.body.analisis))) throw E(409,'El análisis cambió. Vuelve a abrir la descarga.');

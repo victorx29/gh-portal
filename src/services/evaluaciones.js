@@ -217,7 +217,8 @@ async function entrevista(d) {
   const normal=await doc.embedFont(StandardFonts.Helvetica);
   const fuerte=await doc.embedFont(StandardFonts.HelveticaBold);
   const gris=rgb(.87,.88,.89), tinta=rgb(.08,.11,.16);
-  const a=d.a, x=d.v?.respuestas||{};
+  const a=d.a, respuestas=d.v?.respuestas||{}, x=d.cambioRubrica?{...respuestas,items:[]}:respuestas;
+  const blanco=!!d.plantilla.ponderacion&&(!d.v||d.cambioRubrica);
   let page,y;
   function escribir(value,left,top,size=10,font=normal,color=tinta) {
     page.drawText(pdfTexto(value),{x:left,y:top,size,font,color});
@@ -246,16 +247,17 @@ async function entrevista(d) {
     return lineas;
   }
   function fila(valores,anchos=[513],alto=25,header=false,centrar=false) {
-    const font=header?fuerte:normal;
-    const lineas=valores.map((v,i)=>envolver(v,anchos[i]-14,font,10));
-    const h=Math.max(alto,Math.max(...lineas.map(l=>l.length))*13+12);
+    const font=header?fuerte:normal, compacto=blanco&&doc.getPageCount()===1;
+    const size=compacto?8:10, paso=compacto?9:13, padding=compacto?8:12;
+    const lineas=valores.map((v,i)=>envolver(v,anchos[i]-14,font,size));
+    const h=Math.max(compacto?Math.max(19,alto-17):alto,Math.max(...lineas.map(l=>l.length))*paso+padding);
     if(y-h<49)nueva();
     let left=41;
     lineas.forEach((ls,i)=>{
       page.drawRectangle({x:left,y:y-h,width:anchos[i],height:h,borderColor:tinta,borderWidth:.85,...(header?{color:gris}:{})});
       ls.forEach((l,j)=>{
-        const margen=centrar||i>0&&anchos.length===6&&anchos[i]<65?(anchos[i]-font.widthOfTextAtSize(l,10))/2:7;
-        escribir(l,left+margen,y-16-j*13,10,font);
+        const margen=centrar||i>0&&anchos.length===6&&anchos[i]<65?(anchos[i]-font.widthOfTextAtSize(l,size))/2:7;
+        escribir(l,left+margen,y-(compacto?12:16)-j*paso,size,font);
       });
       left+=anchos[i];
     });
@@ -271,39 +273,49 @@ async function entrevista(d) {
     escribir('EVALUACIÓN DE ENTREVISTA TÉCNICA Y POR COMPETENCIAS',49,y-23,12,fuerte,rgb(1,1,1));
     y-=38;
     titulo('DATOS DEL CANDIDATO Y DEL PROCESO');
-    const modalidad={presencial:'Presencial',virtual:'Virtual',hibrida:'Híbrida',telefonica:'Telefónica'};
-    fila(['Apellidos y nombres: '+a.nombre,'Fecha: '+(x.fecha||'_______'),'Modalidad: '+(modalidad[x.modalidad_entrevista]||'_______')],[255,120,138]);
-    fila(['Cédula / ID: '+(a.gh&&a.cedula||'_______'),'Edad: _______','Años de experiencia en el área: '+(x.experiencia||'_______')],[200,91,222]);
-    fila(['Profesión / Formación: '+(x.profesion||a.profesion||a.formacion?.titulo||'_______'),'Cargo: '+a.cargo,'Área / Gerencia: '+(a.area||'_______')],[175,169,169]);
-    fila(['Entrevistador: '+(x.entrevistador||d.v?.autor||'_______'),'Cargo: '+(x.cargo_entrevistador||'_______'),'Disponibilidad: '+(x.disponibilidad||'_______')],[175,169,169]);
+    const casillas=(opciones,marcada)=>opciones.map(([k,n])=> '['+(k===marcada?'X':' ')+'] '+n).join('  ');
+    const modalidad=casillas([['presencial','Presencial'],['virtual','Virtual'],['hibrida','Híbrida']],x.modalidad_entrevista)
+      +(x.modalidad_entrevista==='telefonica'?' · Telefónica':'');
+    const opcionesDisponibilidad=[['inmediata','Inmediata'],['15 d','15 d'],['30 d','30 d'],['a convenir','A convenir']];
+    const disponibilidad=String(x.disponibilidad||'').trim();
+    const opcionDisponibilidad=disponibilidad.toLocaleLowerCase('es');
+    const disponibles=casillas(opcionesDisponibilidad,opcionDisponibilidad)
+      +(disponibilidad&&!opcionesDisponibilidad.some(([k])=>k===opcionDisponibilidad)?' · '+disponibilidad:'');
+    fila(['Apellidos y nombres: '+a.nombre,'Fecha de entrevista: '+(x.fecha||'_______'),'Modalidad: '+modalidad],[255,120,138]);
+    fila(['Cédula / ID: '+(a.gh&&a.cedula||'_______'),'Requisición / candidato: '+a.requisicion+' / '+a.postulacion,'Años de experiencia en el área: '+(x.experiencia||'_______')],[200,91,222]);
+    fila(['Profesión / Formación: '+(x.profesion||a.profesion||a.formacion?.titulo||'_______'),'Cargo al que aspira: '+a.cargo,'Área / Gerencia: '+(a.area||'_______')],[175,169,169]);
+    fila(['Entrevistador: '+(x.entrevistador||d.v?.autor||'_______'),'Cargo: '+(x.cargo_entrevistador||'_______'),'Disponibilidad: '+disponibles],[175,169,169]);
     y-=10;
     const anchos=[100,153,39,79,142];
     const cabecera=()=>fila(['Competencia','Indicadores observables','Peso','Calificación','Evidencia'],anchos,25,true);
     titulo('EVALUACIÓN POR COMPETENCIAS Y CRITERIOS TÉCNICOS');
     fila([INSTRUCCIONES]);
-    for(const [bloque,nombre] of [['tecnico','IDONEIDAD TÉCNICA Y DEL CARGO'],['conductual','COMPETENCIAS CONDUCTUALES']]){
+    for(const [bloque,nombre] of [['tecnico','IDONEIDAD TÉCNICA Y DEL CARGO'],['conductual','COMPETENCIAS CONDUCTUALES Y ALINEACIÓN']]){
       const indices=d.plantilla.ponderacion.map((f,i)=>f.bloque===bloque?i:-1).filter(i=>i>=0);
-      if(y<150)nueva();
+      if(!blanco&&y<150)nueva();
       titulo(nombre+' ('+indices.reduce((s,i)=>s+d.plantilla.ponderacion[i].peso,0)+' %)');
       cabecera();
       for(const i of indices){
-        if(y<140){nueva();cabecera();}
+        if(!blanco&&y<140){nueva();cabecera();}
         const f=d.plantilla.ponderacion[i],it=x.items?.[i],n=it?.puntaje;
         fila([f.nombre,f.indicador,f.peso+' %',n??'—',it?.evidencia||''],anchos,43);
       }
     }
-    const nota=d.notaTecnica;
-    if(y<195)nueva();
-    titulo(d.estadoTecnico.texto);
+    const nota=d.cambioRubrica?null:d.notaTecnica;
+    if(!blanco&&y<195)nueva();
+    const estado=d.v?.respuestas?.resultado_tecnico?.estado;
+    fila(['Apreciación global del entrevistador: '+casillas([['altamente','Altamente recomendable'],['recomendable','Recomendable'],
+      ['condicional','Condicional'],['no_admisible','No recomendable']],blanco?null:estado)],[513],31);
+    if(!blanco)titulo(d.estadoTecnico.texto);
     fila(['Puntaje técnico: '+(nota==null?'Pendiente':nota+'/100'),'Aporte: '+(nota==null?'Pendiente':PC.redondear(nota*d.pesoTecnico/100)+' de '+d.pesoTecnico+' puntos')],[255,258]);
-    titulo('SÍNTESIS Y DECISIÓN');
+    titulo('SÍNTESIS EJECUTIVA Y DECISIÓN DE SELECCIÓN');
     fila(['Fortalezas: '+(x.fortalezas||'')],[513],32);
     fila(['Brechas / riesgos: '+(x.brechas||'')],[513],32);
     fila(['Observaciones: '+(d.v?.comentario||''),'Expectativa salarial: '+(x.expectativa_salarial||'')],[340,173],36);
-    fila(['Decisión de selección: '+(d.v?'Consultar expediente':'_______'),'Motivo si no avanza: '+(x.motivo||'')],[190,323],33);
-    if(y<100)nueva();
-    fila(['Firma del entrevistador','Validado por Gestión Humana','Aprobado por Gerencia solicitante'],[171,171,171],60);
-    if(x.preguntas||d.preguntas?.length){
+    fila(['Decisión final: [ ] Aprobado  [ ] En reserva  [ ] Rechazado','Motivo principal si no avanza: '+(x.motivo||'')],[285,228],33);
+    if(!blanco&&y<100)nueva();
+    fila(['Firma del entrevistador técnico\nNombre y cargo:','Validado por Gestión Humana\nNombre y fecha:','Aprobado por Gerencia solicitante\nNombre y fecha:'],[171,171,171],49);
+    if((!blanco&&x.preguntas)||d.preguntas?.length){
       nueva();
       if(d.preguntas?.length){
         titulo('ANEXO · PREGUNTAS SUGERIDAS POR IA');
@@ -315,7 +327,7 @@ async function entrevista(d) {
         });
         else d.preguntas.forEach((p,i)=>{parrafo((i+1)+'. '+p);fila([''],[513],31);});
       }
-      if(x.preguntas){titulo('PREGUNTAS APLICADAS Y RESPUESTAS');parrafo(x.preguntas);}
+      if(!blanco&&x.preguntas){titulo('PREGUNTAS APLICADAS Y RESPUESTAS');parrafo(x.preguntas);}
     }
     return Buffer.from(await doc.save());
   }

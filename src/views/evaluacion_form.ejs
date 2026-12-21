@@ -1,6 +1,6 @@
 <div class="mh"><div><h2><%= title %></h2><p class="sub"><%= a.postulacion %> · <%= a.cargo %></p></div><button type="button" class="btn" data-close>Cerrar</button></div>
 <% const base='/candidaturas/'+a.id+'/evaluaciones/'+etapa, tecnica=etapa==='entrevista_tecnica', ponderada=tecnica&&plantilla.ponderacion, x=cambioRubrica?{...v.respuestas,items:[]}:v?.respuestas||{}; %>
-<section class="caja"><div class="caja-h"><h3><%= a.nombre %></h3><a href="<%= base %>/<%= etapa==='entrevista_tecnica'?'descargar':'formato.pdf' %><%= v?'?v='+v.id:nueva?'?nueva=1':'' %>" class="btn" <%= etapa==='entrevista_tecnica'?'data-modal2':'data-sin-carga' %>>Descargar formato PDF</a></div>
+<section class="caja"><div class="caja-h"><h3><%= a.nombre %></h3><a href="<%= base %>/<%= etapa==='entrevista_tecnica'?'descargar':'formato.pdf' %><%= v?'?v='+v.id+(cambioRubrica?'&rubrica=vigente':''):nueva?'?nueva=1':'' %>" class="btn" <%= etapa==='entrevista_tecnica'?'data-modal2':'data-sin-carga' %>>Descargar formato PDF</a></div>
 <div class="caja-b">
 <% if(tecnica && a.editable && !nueva){ %><p><a href="<%= base %>?nueva=1" class="btn s" data-modal>Nueva entrevista</a> <% if(puedeCorregir&&!correccion){ %><a href="<%= base %>?v=<%= v.id %>&amp;corregir=1" class="btn" data-modal>Corregir entrevista</a><% } %></p><% } %>
 <% if(tecnica && integral?.tecnica){ const t=integral.tecnica, componente=integral.componentes.find(c=>c.id==='entrevista'); %>
