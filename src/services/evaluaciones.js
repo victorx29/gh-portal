@@ -211,6 +211,10 @@ function pdfTexto(s) {
   // Helvetica del PDF usa WinAnsi. Conserva acentos y reemplaza solo caracteres que no puede dibujar.
   return String(s || '').replace(/[^\x20-\x7e\xa0-\xff\u2013\u2014\u2018-\u201d]/g,' ');
 }
+function preguntasImpresas(d) {
+  return d.guia?.length?d.guia.map(p=>p.texto):d.preguntas.map(p=>
+    p.replace(/\s+\(Requisición:.*\)$/,'').replace(/\s+\([^\n]* · \d+(?:[.,]\d+)?\s*%\)$/,''));
+}
 async function entrevista(d) {
   const doc=await PDFDocument.create();
   doc.setTitle('Entrevista técnica de selección · '+d.a.postulacion);
@@ -319,13 +323,7 @@ async function entrevista(d) {
       nueva();
       if(d.preguntas?.length){
         titulo('ANEXO · PREGUNTAS SUGERIDAS POR IA');
-        if(d.guia?.length)d.guia.forEach(({requisito,hallazgo,texto},i)=>{
-          fila([(i+1)+'. '+requisito],[513],25,true);
-          parrafo('Por verificar: '+hallazgo);
-          parrafo(texto);
-          fila([''],[513],31);
-        });
-        else d.preguntas.forEach((p,i)=>{parrafo((i+1)+'. '+p);fila([''],[513],31);});
+        preguntasImpresas(d).forEach((p,i)=>{parrafo((i+1)+'. '+p);fila([''],[513],31);});
       }
       if(!blanco&&x.preguntas){titulo('PREGUNTAS APLICADAS Y RESPUESTAS');parrafo(x.preguntas);}
     }
@@ -357,7 +355,7 @@ async function entrevista(d) {
   nueva();
   if(d.preguntas?.length) {
     titulo('PREGUNTAS SUGERIDAS POR IA PARA EL SOLICITANTE');
-    d.preguntas.forEach((p,i)=>{fila([(i+1)+'. '+p]);fila([''],[513],31);});
+    preguntasImpresas(d).forEach((p,i)=>{fila([(i+1)+'. '+p]);fila([''],[513],31);});
     y-=10;
   }
   const evidencias=(x.items||[]).filter(it=>it.evidencia);

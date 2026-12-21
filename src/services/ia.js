@@ -145,8 +145,8 @@ async function solicitar(u, candId) {
     const {dims,pesoReq,referencias,requisitosEntrevista}=require('./ia_ponderacion').ponderar(perfil,solicitud);
     solicitud.peso_aplicado=pesoReq;
     solicitud.contrastes=referencias;
-    solicitud.preguntas_por_criterio=true;
-    solicitud.requisitos_entrevista=requisitosEntrevista.map(d=>({clave:d.clave,requisito:d.requisito,peso:d.peso,indispensable:d.indispensable}));
+    solicitud.guia_solo_requisicion=true;
+    solicitud.requisitos_entrevista=requisitosEntrevista.map(d=>({clave:d.clave,requisito:d.requisito,indispensable:d.indispensable}));
     // Sin ningún requisito del perfil, la IA solo tendría los criterios generales de GH: no se analiza (el perfil debe describirse)
     if (!dims.length) throw E(400, `El perfil ${pv.codigo} · ${pv.nombre} está «Sin descripción»: la IA no tiene contra qué comparar el CV. Complétalo o importa su Word`);
     const token = crypto.randomBytes(24).toString('hex');
@@ -219,7 +219,7 @@ async function recibirResultado(id, token, b) {
     const unicas=new Set();
     const preguntas=b.preguntas.slice(0,10).map(p=>{
       const d=a.solicitud.requisitos_entrevista.find(r=>r.clave===p?.clave);
-      if(!d||!Object.hasOwn(tipos,p.tipo)||typeof p.hallazgo!=='string'||!p.hallazgo.trim()||
+      if(!d||!Object.hasOwn(tipos,p.tipo)||(a.solicitud.guia_solo_requisicion&&!['aclaracion','profundizacion'].includes(p.tipo))||typeof p.hallazgo!=='string'||!p.hallazgo.trim()||
         typeof p.texto!=='string'||!p.texto.trim())throw E(400,'Cada pregunta debe identificar un requisito y el punto que busca validar');
       return {clave:d.clave,requisito:corto(d.requisito,500),tipo:p.tipo,hallazgo:corto(p.hallazgo,300),
         texto:corto(p.texto,550),peso:d.peso,indispensable:d.indispensable};
@@ -229,10 +229,13 @@ async function recibirResultado(id, token, b) {
       unicas.add(clave);
       return true;
     });
-    preguntas.sort((a,b)=>b.peso*tipos[b.tipo]-a.peso*tipos[a.tipo]||Number(!!b.indispensable)-Number(!!a.indispensable)||tipos[b.tipo]-tipos[a.tipo]);
+    const soloRequisicion=a.solicitud.guia_solo_requisicion;
+    preguntas.sort((a,b)=>(soloRequisicion?0:(b.peso||0)*tipos[b.tipo]-(a.peso||0)*tipos[a.tipo])||Number(!!b.indispensable)-Number(!!a.indispensable)||tipos[b.tipo]-tipos[a.tipo]);
     resultado.guia_entrevista=preguntas;
-    resultado.preguntas=preguntas.map(p=>p.texto+' (Requisición: '+p.requisito+')');
+    resultado.preguntas=preguntas.map(p=>p.texto);
     resultado.alertas.push(...(a.solicitud.contrastes||[]));
+  }else if(a.solicitud?.guia_solo_requisicion){
+    resultado.preguntas=[];
   }else if(a.solicitud?.preguntas_por_criterio) {
     if(!Array.isArray(b.preguntas)||!b.preguntas.length) throw E(400,'Faltan preguntas de entrevista por criterio');
     const preguntas=b.preguntas.slice(0,10).map(p=>{
