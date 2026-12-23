@@ -138,7 +138,7 @@ r.post('/config/ia/criterios/:clave', soloGHc, aConfig(req => IA.editarCriterio(
 r.post('/config/ia/prompt/:tipo(analisis|resumen)', soloGHc, aConfig(req => PR.guardar(req.user, req.params.tipo, req.body), 'Instrucciones guardadas como versión nueva: se usan desde ahora'));
 r.post('/config/ia/prompt/:tipo(analisis|resumen)/restaurar', soloGHc, aConfig(req => PR.guardar(req.user, req.params.tipo, {}, true), 'Original restaurado como versión nueva'));
 r.get('/config/ia/prompt/:tipo(analisis|resumen)/vista', soloGHc, w(async (req, res) => modal(req, res, 'ia_prompt_vista', { title: 'Prompt completo', tipo: req.params.tipo, TIPOS: PR.TIPOS,
-  ...await PR.vistaPrevia(req.user, req.params.tipo, await IA.rubricaConfig()) })));
+  ...await PR.vistaPrevia(req.user, req.params.tipo, await IA.rubricaConfig(), req.params.tipo === 'analisis' ? await IA.pesoRequisicion() : undefined) })));
 r.get('/config/ia/prompt/:tipo(analisis|resumen)/v/:v(\\d+)', soloGHc, w(async (req, res) => modal(req, res, 'ia_prompt_version', { title: 'Versión de las instrucciones', tipo: req.params.tipo, TIPOS: PR.TIPOS,
   p: await PR.version(req.user, req.params.tipo, +req.params.v) })));
 

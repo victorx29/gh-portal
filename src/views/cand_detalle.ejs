@@ -51,7 +51,7 @@
 <% } else { const R = ia.resultado; %>
 <div class="kpi"><div><small>Puntaje orientativo</small><strong><%= Number(ia.puntaje).toFixed(0) %>/100</strong></div><div><small>Análisis</small><strong style="font-size:1rem"><%= fd(ia.recibido_en) %></strong></div></div>
 <p class="sub">Hecho con las instrucciones <%= ia.prompt_version ? 'v' + ia.prompt_version : 'anteriores a la 0.9.5' %><%= ia.modelo ? ' · ' + ia.modelo : '' %>.</p>
-<p class="sub"><% if(ia.solicitud){ %>Requisición <%= ia.solicitud.peso_aplicado %> % · Perfil <%= 100-ia.solicitud.peso_aplicado %> %. <% } %>Gestión Humana decide. La IA contrasta evidencia del CV. No considera foto, edad, sexo, estado civil, nacionalidad, religión ni salud.</p>
+<p class="sub"><% if(ia.solicitud){ %><% if(ia.solicitud.contexto_ponderado){ %>Énfasis para la nota de IA · <% } %>Requisición <%= ia.solicitud.peso_aplicado %> % · Perfil <%= 100-ia.solicitud.peso_aplicado %> %. <% } %>Gestión Humana decide. La IA contrasta evidencia del CV. No considera foto, edad, sexo, estado civil, nacionalidad, religión ni salud.</p>
 <p><%= R.resumen %></p>
 <div class="tw"><table class="mid"><tr><th>Criterio</th><th>Peso</th><th>Puntaje</th><th>Evidencia en el CV</th></tr>
 <% R.criterios.forEach(c => { %><tr><td><%= c.nombre %><% if(c.contraste?.length){ %><small class="criterio-compartido">Incluye el contraste con <%= c.contraste.map(d=>d.criterio).join(', ') %> del perfil</small><% } %></td><td class="porcentaje"><%= Number(Number(c.peso).toFixed(2)) %> %</td><td><span class="chip<%= c.puntaje >= 3 ? '' : ' w' %>"><%= c.puntaje %>/5</span></td><td><%= c.evidencia || '—' %></td></tr><% }) %></table></div>
